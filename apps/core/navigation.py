@@ -1,0 +1,164 @@
+"""The app shell: sidebar menu, per-role quick action and live panel.
+
+The menu only lists sections the signed-in user is allowed to open (see
+apps.accounts.permissions), so nobody ever lands on a "permission denied" page
+from the menu.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from django.urls import reverse
+
+from apps.accounts.models import Role
+from apps.accounts.permissions import Area, can
+
+
+@dataclass(frozen=True)
+class Module:
+    slug: str
+    title: str
+    icon: str
+    area: Area
+    phase: int
+    summary: str
+
+
+#: Sections of the portal, in menu order. Each is a placeholder until its phase is built.
+MODULES: list[Module] = [
+    Module(
+        "leads",
+        "Leads",
+        "users",
+        Area.LEADS,
+        1,
+        "A pipeline board from first call to signed contract, with follow-up nudges.",
+    ),
+    Module(
+        "projects",
+        "Projects",
+        "clipboard",
+        Area.PROJECTS,
+        3,
+        "Every job in one place: schedule, scope, materials, money, photos and messages.",
+    ),
+    Module(
+        "calendar",
+        "Calendar",
+        "calendar",
+        Area.SCHEDULE,
+        3,
+        "Consultations, site visits, crews and inspections across all jobs.",
+    ),
+    Module(
+        "orders",
+        "Orders",
+        "box",
+        Area.MATERIALS,
+        4,
+        "Purchase orders by vendor, deliveries, and alerts when materials are late.",
+    ),
+    Module(
+        "inventory",
+        "Inventory",
+        "grid",
+        Area.INVENTORY,
+        4,
+        "Stock levels, receiving, returns and leftovers in the warehouse.",
+    ),
+    Module(
+        "money",
+        "Money",
+        "card",
+        Area.PAYMENTS,
+        5,
+        "Milestone payments with due dates, invoices, expenses and job costing.",
+    ),
+    Module(
+        "reports",
+        "Reports",
+        "chart",
+        Area.REPORTS,
+        6,
+        "Pipeline, close rates, production value, collections and profit by job type.",
+    ),
+    Module("team", "Team", "people", Area.USERS, 0, "People, roles and stores."),
+]
+
+MODULES_BY_SLUG = {m.slug: m for m in MODULES}
+
+
+@dataclass(frozen=True)
+class RoleShell:
+    quick_title: str
+    quick_hint: str
+    panel_title: str
+    panel_empty: str
+
+
+ROLE_SHELL: dict[str, RoleShell] = {
+    Role.CEO: RoleShell(
+        "Quick add",
+        "Lead, note or task",
+        "Company pulse",
+        "Sales, production and cash across every store will show here.",
+    ),
+    Role.STORE_MANAGER: RoleShell(
+        "Quick add",
+        "New lead, call note or visit",
+        "Hot leads",
+        "Leads most likely to close, and your monthly goal.",
+    ),
+    Role.SALES_COORDINATOR: RoleShell(
+        "New lead",
+        "Phone, walk-in or web",
+        "Today's bookings",
+        "Consultations and showroom visits booked today.",
+    ),
+    Role.DESIGNER: RoleShell(
+        "Quick add",
+        "Note, photo or task",
+        "My leads",
+        "Your consultations and designs that are due.",
+    ),
+    Role.PROJECT_MANAGER: RoleShell(
+        "Quick add",
+        "Photo, note, lead or task",
+        "Live jobs",
+        "Your active jobs with progress and health.",
+    ),
+    Role.WAREHOUSE_MANAGER: RoleShell(
+        "Scan to receive",
+        "Barcode or packing slip",
+        "Trucks today",
+        "Delivery routes and stock running low.",
+    ),
+    Role.ACCOUNTANT: RoleShell(
+        "Record payment",
+        "Check, card or transfer",
+        "Money in",
+        "Payments due this week and anything overdue.",
+    ),
+    Role.CREW: RoleShell(
+        "Add photos", "Before, during or after", "My jobs", "The jobs you're assigned to this week."
+    ),
+}
+
+
+@dataclass(frozen=True)
+class NavItem:
+    label: str
+    url: str
+    icon: str
+    active: bool
+
+
+def nav_for(user, current_path: str) -> list[NavItem]:
+    home_url = reverse("core:home")
+    items = [NavItem("My day", home_url, "home", current_path == home_url)]
+    for module in MODULES:
+        if can(user, module.area):
+            url = reverse("core:module", args=[module.slug])
+            items.append(NavItem(module.title, url, module.icon, current_path.startswith(url)))
+    return items

@@ -1,0 +1,65 @@
+{% extends "app.html" %}
+{% block title %}My day{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">{{ today|date:"l, F j" }}</p>
+    <h1 class="page-title">{{ greeting }}, {{ user.first_name|default:user.display_name }}</h1>
+  </div>
+  <label class="search">
+    {% include "partials/icon.html" with name="search" %}
+    <span class="visually-hidden">Search</span>
+    <input type="search" placeholder="Search customers, jobs, orders" disabled aria-describedby="search-soon">
+    <span class="kbd" id="search-soon">Soon</span>
+  </label>
+</div>
+
+<div class="row">
+  <section class="tile tile--accent" style="flex: 2 1 460px; min-height: 210px">
+    <span class="tile__label">Today's focus</span>
+    <h2>Your day will build itself here as soon as the first jobs are added.</h2>
+    <p style="margin: 0">The portal is in its first phase: sign-in, roles and the new design are live.</p>
+  </section>
+  <section class="tile" style="flex: 1 1 260px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px">
+    <div>
+      <p class="stat__label">You're signed in as</p>
+      <p class="stat__value" style="margin: 0">{{ user.role_label }}</p>
+    </div>
+    <p class="stat__note" style="margin: 0">{{ store_label }} · the menu shows only what this role can open.</p>
+  </section>
+</div>
+
+<div class="row">
+  <section class="tile" style="flex: 3 1 480px" aria-labelledby="access-title">
+    <h2 class="tile__title" id="access-title">What you can do</h2>
+    <div class="access">
+      {% for row in access %}
+        <div class="access__row">
+          <strong>{{ row.label }}</strong>
+          <span class="access__actions">
+            {% for action in row.actions %}
+              <span class="badge {% if action == 'Delete' %}badge--danger{% elif action == 'Approve' %}badge--warn{% elif action == 'Request' %}badge--info{% else %}badge--neutral{% endif %}">{{ action }}</span>
+            {% endfor %}
+          </span>
+          <span class="access__scope">{{ row.scope }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="tile" style="flex: 2 1 300px" aria-labelledby="next-title">
+    <h2 class="tile__title" id="next-title">Coming next for you</h2>
+    {% for module in upcoming %}
+      <a class="list-row" href="{% url 'core:module' module.slug %}" style="text-decoration: none; color: inherit">
+        <span style="display: flex; align-items: center; gap: 12px">
+          {% include "partials/icon.html" with name=module.icon %}
+          <span>{{ module.title }}</span>
+        </span>
+        <span class="badge badge--info">Phase {{ module.phase }}</span>
+      </a>
+    {% empty %}
+      <p class="list-row__sub">Nothing scheduled yet.</p>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}

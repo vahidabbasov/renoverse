@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% load static %}
+{% block body %}
+<div class="app">
+  <aside class="sidebar" aria-label="Sidebar">
+    <div class="sidebar__top">
+      <a class="brand" href="{% url 'core:home' %}">
+        <img src="{% static 'img/mark.svg' %}" width="30" height="30" alt="">
+        Renoverse
+      </a>
+      <span class="chip">{{ store_label }}</span>
+    </div>
+
+    <button class="quick-add" type="button">
+      <span class="quick-add__icon">{% include "partials/icon.html" with name="plus" %}</span>
+      <span class="quick-add__text">
+        <span class="quick-add__title">{{ shell.quick_title }}</span>
+        <span class="quick-add__hint">{{ shell.quick_hint }}</span>
+      </span>
+    </button>
+
+    <nav class="nav" aria-label="Main">
+      {% for item in nav_items %}
+        <a href="{{ item.url }}"{% if item.active %} class="is-active" aria-current="page"{% endif %}>
+          {% include "partials/icon.html" with name=item.icon %}
+          <span>{{ item.label }}</span>
+        </a>
+      {% endfor %}
+    </nav>
+
+    <section class="panel" aria-labelledby="live-panel">
+      <div class="panel__head"><h2 class="panel__title" id="live-panel">{{ shell.panel_title }}</h2></div>
+      <p class="panel__empty">{{ shell.panel_empty }}</p>
+    </section>
+
+    <div class="sidebar__spacer"></div>
+
+    <div class="user-row">
+      <span class="avatar">{{ user.initials }}</span>
+      <span class="user-row__text">
+        <span class="user-row__name">{{ user.display_name }}</span>
+        <span class="user-row__role">{{ user.role_label }}</span>
+      </span>
+      <form method="post" action="{% url 'accounts:logout' %}">
+        {% csrf_token %}
+        <button class="btn btn--icon" type="submit" aria-label="Sign out">{% include "partials/icon.html" with name="logout" %}</button>
+      </form>
+    </div>
+    {% if debug_tools %}
+      <a class="btn btn--quiet btn--block" href="{% url 'accounts:dev_login_as' %}">Switch role (dev)</a>
+    {% endif %}
+  </aside>
+
+  <main class="main" id="main">
+    {% block content %}{% endblock %}
+  </main>
+</div>
+{% endblock %}

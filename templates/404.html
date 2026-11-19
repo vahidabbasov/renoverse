@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Not found{% endblock %}
+{% block body %}
+<main class="auth">
+  <div class="auth__card" style="text-align: center; align-items: center">
+    <img src="{% static 'img/mark.svg' %}" width="44" height="44" alt="">
+    <h1 class="page-title">We couldn't find that page</h1>
+    <p class="list-row__sub">It may have moved, or the link has a typo.</p>
+    <a class="btn btn--primary" href="/">Back to My day</a>
+  </div>
+</main>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}No access{% endblock %}
+{% block body %}
+<main class="auth">
+  <div class="auth__card" style="text-align: center; align-items: center">
+    <img src="{% static 'img/mark.svg' %}" width="44" height="44" alt="">
+    <h1 class="page-title">This page isn't part of your role</h1>
+    <p class="list-row__sub">If you need it for your work, ask your store manager or the CEO to change your access.</p>
+    <a class="btn btn--primary" href="/">Back to My day</a>
+  </div>
+</main>
+{% endblock %}

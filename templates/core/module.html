@@ -1,0 +1,21 @@
+{% extends "app.html" %}
+{% block title %}{{ module.title }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">{% if module.phase %}Phase {{ module.phase }}{% else %}Available now{% endif %}</p>
+    <h1 class="page-title">{{ module.title }}</h1>
+  </div>
+</div>
+
+<section class="empty">
+  {% include "partials/icon.html" with name=module.icon size=40 %}
+  <h2 style="margin-top: 12px">{% if module.phase %}{{ module.title }} is on the way{% else %}{{ module.title }}{% endif %}</h2>
+  <p style="max-width: 520px; margin: 0 auto 16px">{{ module.summary }}</p>
+  {% if module.slug == "team" and user.is_staff %}
+    <a class="btn btn--primary" href="{% url 'admin:accounts_user_changelist' %}">Manage people in the admin</a>
+  {% elif module.slug == "team" %}
+    <p class="list-row__sub">Ask the CEO to add or change people for now. A team page arrives later.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Switch role{% endblock %}
+{% block body %}
+<main class="auth">
+  <div class="auth__card" style="max-width: 560px">
+    <div>
+      <p class="eyebrow">Development only</p>
+      <h1 class="page-title">See the portal as…</h1>
+      <p class="list-row__sub">Pick a demo person to sign in as them. This page disappears when DEBUG is off.</p>
+    </div>
+    {% if people %}
+      <div>
+        {% for person in people %}
+          <form method="post" class="list-row">
+            {% csrf_token %}
+            <input type="hidden" name="user_id" value="{{ person.pk }}">
+            <span style="display: flex; align-items: center; gap: 12px; min-width: 0">
+              <span class="avatar avatar--soft">{{ person.initials }}</span>
+              <span style="display: flex; flex-direction: column; min-width: 0">
+                <strong>{{ person.display_name }}</strong>
+                <span class="list-row__sub">{{ person.role_label }}{% for store in person.stores.all %} · {{ store.short_name }}{% endfor %}</span>
+              </span>
+            </span>
+            <button class="btn" type="submit">Sign in</button>
+          </form>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty">
+        <h2>No demo people yet</h2>
+        <p>Run <code>python manage.py seed</code> to create one person for every role.</p>
+      </div>
+    {% endif %}
+    <a class="btn btn--quiet" href="{% url 'accounts:login' %}">Back to sign in</a>
+  </div>
+</main>
+{% endblock %}

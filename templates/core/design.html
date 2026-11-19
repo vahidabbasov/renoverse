@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Design system{% endblock %}
+{% block body %}
+<main class="main" style="max-width: 1100px; margin: 0 auto; padding: 32px 20px">
+  <div class="page-head">
+    <div>
+      <p class="eyebrow">Development only</p>
+      <h1 class="page-title">Renoverse design system</h1>
+    </div>
+  </div>
+
+  <section class="tile">
+    <h2 class="tile__title">Buttons</h2>
+    <div class="row" style="gap: 10px">
+      <button class="btn btn--primary" type="button">Primary</button>
+      <button class="btn" type="button">Secondary</button>
+      <button class="btn btn--quiet" type="button">Quiet</button>
+      <button class="btn btn--icon" type="button" aria-label="Add">{% include "partials/icon.html" with name="plus" %}</button>
+    </div>
+  </section>
+
+  <section class="tile">
+    <h2 class="tile__title">Badges</h2>
+    <div class="row" style="gap: 8px">
+      <span class="badge badge--ok">On track</span>
+      <span class="badge badge--warn">At risk</span>
+      <span class="badge badge--danger">Overdue</span>
+      <span class="badge badge--info">Tomorrow</span>
+      <span class="badge badge--neutral">Kitchen</span>
+    </div>
+  </section>
+
+  <div class="row">
+    <section class="tile tile--accent" style="flex: 2 1 400px">
+      <span class="tile__label">Accent tile</span>
+      <h2>The one thing that matters most on a screen.</h2>
+      <div><button class="btn btn--dark" type="button">Dark button</button></div>
+    </section>
+    <section class="tile" style="flex: 1 1 220px">
+      <p class="stat__label">Stat</p>
+      <p class="stat__value" style="margin: 0">92%</p>
+      <p class="stat__note" style="margin: 0">Supporting note</p>
+    </section>
+  </div>
+
+  <section class="tile tile--problem">
+    <h2 class="tile__title">Problem tile</h2>
+    <div class="list-row"><span>Something that blocks work</span><span class="badge badge--danger">Blocker</span></div>
+  </section>
+
+  <section class="tile">
+    <h2 class="tile__title">Form</h2>
+    <div class="grid">
+      <div class="field"><label for="demo-name">Customer name</label><input id="demo-name" placeholder="Jordan Lee"></div>
+      <div class="field"><label for="demo-type">Project type</label><select id="demo-type"><option>Kitchen</option><option>Bath</option></select></div>
+    </div>
+  </section>
+
+  <section class="empty">
+    <h2>Empty state</h2>
+    <p>Invite, don't apologize: say what goes here and how to add it.</p>
+  </section>
+</main>
+{% endblock %}

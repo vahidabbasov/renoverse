@@ -5,32 +5,76 @@
 # Renoverse
 
 Internal portal for **Renoverse**, a whole-home renovation company — kitchens, baths,
-basements, additions and whole homes.
-
-The portal will be built in **Python**. The app stack and first features are the next step.
+basements, additions and whole homes. Built with Python and Django.
 
 ## What's here
 
-- [`brand/`](brand/) — logo files and the [brand guide](brand/BRAND.md)
+| Folder | What it is |
+| --- | --- |
+| [`apps/accounts/`](apps/accounts/) | Stores, people, roles and the [permission matrix](apps/accounts/permissions.py) |
+| [`apps/core/`](apps/core/) | App shell: floating sidebar, menu per role, My day, section pages |
+| [`templates/`](templates/) | Page layouts |
+| [`static/css/renoverse.css`](static/css/renoverse.css) | The design system: colors, type, tiles, buttons, badges, forms |
+| [`tests/`](tests/) | Automated tests (run on every push by GitHub Actions) |
+| [`docs/PLAN.md`](docs/PLAN.md) | Roles, permissions and the build plan |
+| [`brand/`](brand/) | Logo files and the [brand guide](brand/BRAND.md) |
 
-## Working on another computer
+## First-time setup (Mac or Windows)
 
-This repo is the single source of truth, so you can work from your MacBook or your home PC.
-
-First time on a new machine:
+You need **Python 3.12 or newer** and **Git**.
 
 ```bash
 git clone https://github.com/vahidabbasov/renoverse.git
 cd renoverse
+python3 -m venv .venv
 ```
 
-Every time you sit down to work:
+Activate the virtual environment — Mac:
+
+```bash
+source .venv/bin/activate
+```
+
+Windows (PowerShell):
+
+```bash
+.venv\Scripts\Activate.ps1
+```
+
+Then, on either:
+
+```bash
+pip install -r requirements-dev.txt
+cp .env.example .env
+python manage.py migrate
+python manage.py seed
+python manage.py runserver
+```
+
+On Windows use `copy .env.example .env` instead of `cp`. Open <http://localhost:8000>.
+
+`seed` creates two showrooms and one demo person for every role. While `DJANGO_DEBUG=true`,
+the sign-in page has a **"Sign in as a demo role"** link so you can see the portal as each role
+without typing passwords. Demo passwords are set by `SEED_PASSWORD` in your `.env`.
+
+## Every day
 
 ```bash
 git pull
+source .venv/bin/activate      # Windows: .venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt
+python manage.py migrate
+python manage.py runserver
 ```
 
-When you're done:
+Before you push:
+
+```bash
+ruff check . && ruff format --check .
+pytest
+```
+
+Then:
 
 ```bash
 git add -A
@@ -38,4 +82,10 @@ git commit -m "Describe what you changed"
 git push
 ```
 
-Never commit passwords or API keys. They will go in a `.env` file, which git ignores.
+Never commit passwords or API keys. They go in `.env`, which git ignores.
+
+## Useful pages while developing
+
+- `/accounts/login-as/` — switch between demo roles (DEBUG only)
+- `/design/` — gallery of the design-system components (DEBUG only)
+- `/admin/` — Django admin, for the CEO account
