@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56" width="512" height="512" role="img" aria-label="Renoverse app icon">
+  <title>Renoverse app icon</title>
+  <rect width="56" height="56" rx="13" fill="#1F3A2E"/>
+  <path d="M17 44 V24 L28 14 L39 24 V33 H17" fill="none" stroke="#D2A857" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M28 33 L39 44" fill="none" stroke="#D2A857" stroke-width="4.5" stroke-linecap="round"/>
+</svg>

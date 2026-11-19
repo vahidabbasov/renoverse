@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 100" width="660" height="200" role="img" aria-label="Renoverse logo on forest green">
+  <title>Renoverse logo (dark background)</title>
+  <rect width="330" height="100" fill="#1F3A2E"/>
+  <g transform="translate(20 20)">
+    <path d="M14 52 V24 L30 10 L46 24 V36 H14" fill="none" stroke="#D2A857" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M30 36 L46 52" fill="none" stroke="#D2A857" stroke-width="6" stroke-linecap="round"/>
+  </g>
+  <text x="92" y="64" font-family="Fraunces, Georgia, serif" font-weight="600" font-size="40" fill="#F2EADB">Renoverse</text>
+</svg>
