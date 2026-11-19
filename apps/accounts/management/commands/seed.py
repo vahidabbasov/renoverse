@@ -75,6 +75,9 @@ class Command(BaseCommand):
             verb = "Created" if created else "Updated"
             self.stdout.write(f"{verb} {user.role_label}: {user.display_name} ({username})")
 
+        from apps.crm.demo import create_demo_leads
+
+        create_demo_leads(self.stdout)
         self.stdout.write(
             self.style.SUCCESS(f"Seeded {len(STORES)} stores and {len(PEOPLE)} people.")
         )

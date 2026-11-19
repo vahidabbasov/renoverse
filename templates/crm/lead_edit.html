@@ -1,0 +1,24 @@
+{% extends "app.html" %}
+{% block title %}Edit lead{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'crm:lead' lead.pk %}">{% include "partials/icon.html" with name="arrow-left" size=16 %}{{ lead.customer.name }}</a>
+<div class="page-head"><h1 class="page-title">Edit lead</h1></div>
+
+<form method="post" novalidate style="display: flex; flex-direction: column; gap: 16px; max-width: 900px">
+  {% csrf_token %}
+  <section class="tile form-section">
+    {% include "crm/_types.html" %}
+    <div class="form-grid">
+      {% include "crm/_field.html" with field=form.designer %}
+      {% if show_values %}{% include "crm/_field.html" with field=form.estimated_value %}{% endif %}
+      {% include "crm/_field.html" with field=form.next_step %}
+      {% include "crm/_field.html" with field=form.next_step_date %}
+    </div>
+    {% if not show_values %}<input type="hidden" name="estimated_value" value="{{ lead.estimated_value|default_if_none:'' }}">{% endif %}
+  </section>
+  <div class="form-actions">
+    <button class="btn btn--primary" type="submit">Save changes</button>
+    <a class="btn" href="{% url 'crm:lead' lead.pk %}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

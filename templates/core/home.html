@@ -18,7 +18,7 @@
   <section class="tile tile--accent" style="flex: 2 1 460px; min-height: 210px">
     <span class="tile__label">Today's focus</span>
     <h2>Your day will build itself here as soon as the first jobs are added.</h2>
-    <p style="margin: 0">The portal is in its first phase: sign-in, roles and the new design are live.</p>
+    <p style="margin: 0">Leads and customers are live. Projects, orders and money arrive in the next phases.</p>
   </section>
   <section class="tile" style="flex: 1 1 260px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px">
     <div>
@@ -48,6 +48,19 @@
   </section>
 
   <section class="tile" style="flex: 2 1 300px" aria-labelledby="next-title">
+    {% if ready %}
+      <h2 class="tile__title">Ready now</h2>
+      {% for module in ready %}
+        <a class="list-row" href="{{ module.url }}" style="text-decoration: none; color: inherit">
+          <span style="display: flex; align-items: center; gap: 12px">
+            {% include "partials/icon.html" with name=module.icon %}
+            <span>{{ module.title }}</span>
+          </span>
+          <span class="badge badge--ok">Open</span>
+        </a>
+      {% endfor %}
+      <div style="height: 18px"></div>
+    {% endif %}
     <h2 class="tile__title" id="next-title">Coming next for you</h2>
     {% for module in upcoming %}
       <a class="list-row" href="{% url 'core:module' module.slug %}" style="text-decoration: none; color: inherit">

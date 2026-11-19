@@ -1,0 +1,101 @@
+{% extends "app.html" %}
+{% load crm_tags %}
+{% block title %}{{ lead.customer.name }}{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'crm:board' %}">{% include "partials/icon.html" with name="arrow-left" size=16 %}Leads</a>
+
+<section class="tile" style="display: flex; flex-direction: column; gap: 18px">
+  <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; align-items: flex-start">
+    <div style="display: flex; flex-direction: column; gap: 8px; min-width: 0">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+        <h1 class="display" style="font-size: 32px">{{ lead.customer.name }}</h1>
+        <span class="badge badge--{{ tone }}">{{ lead.get_stage_display }}</span>
+        {% if follow_up %}<span class="badge badge--warn">{{ follow_up }}</span>{% endif %}
+      </div>
+      <span class="tags">{% for label in lead.project_type_labels %}<span class="tag">{{ label }}</span>{% endfor %}</span>
+      <p class="list-row__sub" style="margin: 0">{{ lead.home }} · {{ lead.store.short_name }}{% if show_values and lead.estimated_value %} · Estimate {{ lead.estimated_value|money }}{% endif %}</p>
+    </div>
+    {% if can_edit %}<a class="btn" href="{% url 'crm:lead_edit' lead.pk %}">Edit lead</a>{% endif %}
+  </div>
+
+  <ol class="stepper" aria-label="Sales stages">
+    {% for s in stages %}
+      <li class="{% if s.stage == lead.stage %}is-current{% elif s.done %}is-done{% endif %}"{% if s.stage == lead.stage %} aria-current="step"{% endif %}><span class="stepper__bar"></span>{{ s.label }}</li>
+    {% endfor %}
+  </ol>
+
+  {% if can_edit %}
+    <form method="post" action="{% url 'crm:lead_move' lead.pk %}" class="filters" aria-label="Move lead">
+      {% csrf_token %}
+      <label for="move-stage" class="list-row__sub">Move to</label>
+      <select id="move-stage" name="stage">
+        {% for value, label in stage_choices %}<option value="{{ value }}"{% if value == lead.stage %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      <label class="visually-hidden" for="lost-reason">Reason if lost</label>
+      <input id="lost-reason" name="lost_reason" placeholder="Reason, if lost" style="font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: 999px; padding: 8px 14px; min-height: 40px">
+      <button class="btn btn--primary" type="submit">Update stage</button>
+    </form>
+  {% endif %}
+</section>
+
+<div class="row" style="align-items: flex-start">
+  <div style="flex: 3 1 440px; display: flex; flex-direction: column; gap: 16px">
+    <section class="tile" aria-labelledby="next-title">
+      <h2 class="tile__title" id="next-title">Next step</h2>
+      {% if lead.next_step %}
+        <p style="margin: 0; font-size: 16px">{{ lead.next_step }}{% if lead.next_step_date %} <span class="list-row__sub">· {{ lead.next_step_date|date:"l, M j" }}</span>{% endif %}</p>
+      {% else %}
+        <p class="list-row__sub" style="margin: 0">No next step yet.{% if can_edit %} <a href="{% url 'crm:lead_edit' lead.pk %}">Add one</a> so nothing slips.{% endif %}</p>
+      {% endif %}
+    </section>
+
+    <section class="tile" aria-labelledby="activity-title">
+      <h2 class="tile__title" id="activity-title">Activity</h2>
+      {% if can_edit %}
+        <form method="post" action="{% url 'crm:activity_add' lead.pk %}" style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 8px">
+          {% csrf_token %}
+          <div class="form-grid" style="grid-template-columns: minmax(140px, 200px) minmax(0, 1fr)">
+            {% include "crm/_field.html" with field=activity_form.kind %}
+            {% include "crm/_field.html" with field=activity_form.body %}
+          </div>
+          <div><button class="btn" type="submit">Log it</button></div>
+        </form>
+      {% endif %}
+      <div class="timeline">
+        {% for a in activities %}
+          <div class="timeline__item">
+            <span class="timeline__kind">{{ a.get_kind_display }}</span>
+            <div style="flex: 1; min-width: 0">
+              <div class="timeline__body">{{ a.body }}</div>
+              <div class="timeline__meta">{{ a.author.display_name|default:"System" }} · {{ a.created_at|date:"M j, g:i A" }}</div>
+            </div>
+          </div>
+        {% empty %}
+          <p class="list-row__sub">No activity yet.</p>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+
+  <div style="flex: 2 1 300px; display: flex; flex-direction: column; gap: 16px">
+    <section class="tile" aria-labelledby="cust-title">
+      <h2 class="tile__title" id="cust-title">Customer</h2>
+      <dl class="facts">
+        <div><dt>Phone</dt><dd><a href="tel:{{ lead.customer.phone_digits }}">{{ lead.customer.phone }}</a></dd></div>
+        {% if lead.customer.email %}<div><dt>Email</dt><dd><a href="mailto:{{ lead.customer.email }}">{{ lead.customer.email }}</a></dd></div>{% endif %}
+        <div><dt>Address</dt><dd>{{ lead.home.street }}<br>{{ lead.home.city }}, {{ lead.home.state }} {{ lead.home.zip_code }}</dd></div>
+        <div><dt>Found us via</dt><dd>{{ lead.customer.get_source_display }}{% if lead.customer.referred_by %} · {{ lead.customer.referred_by }}{% endif %}</dd></div>
+      </dl>
+    </section>
+    <section class="tile" aria-labelledby="team-title">
+      <h2 class="tile__title" id="team-title">Team</h2>
+      <dl class="facts">
+        <div><dt>Designer</dt><dd>{{ lead.designer.display_name|default:"Not assigned" }}</dd></div>
+        <div><dt>Store</dt><dd>{{ lead.store }}</dd></div>
+        <div><dt>Created</dt><dd>{{ lead.created_at|date:"M j, Y" }}{% if lead.created_by %} by {{ lead.created_by.display_name }}{% endif %}</dd></div>
+        {% if lead.lost_reason %}<div><dt>Lost because</dt><dd>{{ lead.lost_reason }}</dd></div>{% endif %}
+      </dl>
+    </section>
+  </div>
+</div>
+{% endblock %}

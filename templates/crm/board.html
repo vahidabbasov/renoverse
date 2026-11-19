@@ -1,0 +1,86 @@
+{% extends "app.html" %}
+{% load crm_tags %}
+{% block title %}Leads{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">{{ store_label }} · {{ stats.open }} open</p>
+    <h1 class="page-title">Leads</h1>
+  </div>
+  {% if can_create %}
+    <a class="btn btn--primary" href="{% url 'crm:lead_new' %}">{% include "partials/icon.html" with name="plus" %}New lead</a>
+  {% endif %}
+</div>
+
+<div class="grid">
+  {% if show_values %}
+    <div class="tile"><p class="stat__label">Pipeline value</p><p class="stat__value" style="margin: 0">{{ stats.pipeline|money_short }}</p><p class="stat__note" style="margin: 0">Open leads with an estimate</p></div>
+  {% endif %}
+  <div class="tile"><p class="stat__label">Open leads</p><p class="stat__value" style="margin: 0">{{ stats.open }}</p></div>
+  <div class="tile"><p class="stat__label">Close rate · 90 days</p><p class="stat__value" style="margin: 0">{% if stats.close_rate is not None %}{{ stats.close_rate }}%{% else %}—{% endif %}</p></div>
+  <a class="tile" href="?follow=1" style="text-decoration: none; color: inherit"><p class="stat__label">Need a follow-up</p><p class="stat__value" style="margin: 0; color: var(--warn)">{{ stats.follow_up }}</p><p class="stat__note" style="margin: 0">Show only these →</p></a>
+</div>
+
+<form class="filters" method="get" aria-label="Filter leads">
+  <label class="select-pill{% if filters.designer %} is-set{% endif %}">
+    <span class="select-pill__label">Designer</span>
+    <select name="designer" onchange="this.form.submit()">
+      <option value="">Everyone</option>
+      {% if is_designer %}<option value="me"{% if filters.designer == "me" %} selected{% endif %}>Just mine</option>{% endif %}
+      <option value="none"{% if filters.designer == "none" %} selected{% endif %}>Not assigned</option>
+      {% for d in designers %}<option value="{{ d.pk }}"{% if filters.designer == d.pk|stringformat:"s" %} selected{% endif %}>{{ d.display_name }}</option>{% endfor %}
+    </select>
+    {% include "partials/icon.html" with name="chevron" size=16 %}
+  </label>
+  <label class="select-pill{% if filters.type %} is-set{% endif %}">
+    <span class="select-pill__label">Type</span>
+    <select name="type" onchange="this.form.submit()">
+      <option value="">All</option>
+      {% for value, label in project_types %}<option value="{{ value }}"{% if filters.type == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    {% include "partials/icon.html" with name="chevron" size=16 %}
+  </label>
+  <label class="select-pill{% if filters.source %} is-set{% endif %}">
+    <span class="select-pill__label">Source</span>
+    <select name="source" onchange="this.form.submit()">
+      <option value="">All</option>
+      {% for value, label in sources %}<option value="{{ value }}"{% if filters.source == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    {% include "partials/icon.html" with name="chevron" size=16 %}
+  </label>
+  {% if filters.follow %}<input type="hidden" name="follow" value="1">{% endif %}
+  <noscript><button class="btn" type="submit">Apply</button></noscript>
+  {% if filters.designer or filters.type or filters.source or filters.follow %}
+    <a class="pill-link is-on" href="{% url 'crm:board' %}">Clear filters ×</a>
+  {% endif %}
+</form>
+
+<div class="board">
+  <div class="board__cols">
+    {% for col in columns %}
+      <section class="board__col" aria-labelledby="col-{{ col.stage }}">
+        <div class="board__head">
+          <h2 class="board__title" id="col-{{ col.stage }}"><span class="dot dot--{{ col.tone }}"></span>{{ col.label }} <span class="board__count">{{ col.cards|length }}</span></h2>
+          {% if show_values and col.value %}<span class="stat__note">{{ col.value|money_short }}</span>{% endif %}
+        </div>
+        {% for lead in col.cards %}
+          <a class="lead-card" href="{% url 'crm:lead' lead.pk %}">
+            <span class="lead-card__top">
+              <strong>{{ lead.customer.name }}</strong>
+              {% if show_values and lead.estimated_value %}<span class="lead-card__value">{{ lead.estimated_value|money_short }}</span>{% endif %}
+            </span>
+            <span class="tags">{% for label in lead.project_type_labels %}<span class="tag">{{ label }}</span>{% endfor %}</span>
+            <span class="lead-card__meta">
+              {% if lead.designer %}<span class="avatar avatar--soft avatar--xs" title="{{ lead.designer.display_name }}">{{ lead.designer.initials }}</span>{% else %}<span class="avatar avatar--soft avatar--xs" title="Not assigned">—</span>{% endif %}
+              <span>{% if lead.next_step %}{{ lead.next_step }}{% if lead.next_step_date %} · {{ lead.next_step_date|date:"M j" }}{% endif %}{% else %}{{ lead.home.city }}{% endif %}</span>
+            </span>
+            {% with reason=lead.follow_up_reason %}{% if reason %}<span class="badge badge--warn" style="align-self: flex-start">{{ reason }}</span>{% endif %}{% endwith %}
+          </a>
+        {% empty %}
+          <p class="board__empty">Nothing here.</p>
+        {% endfor %}
+      </section>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

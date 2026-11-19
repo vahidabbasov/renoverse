@@ -2,57 +2,99 @@
 {% load static %}
 {% block body %}
 <div class="app">
-  <aside class="sidebar" aria-label="Sidebar">
+  <aside class="sidebar" id="sidebar" aria-label="Sidebar">
     <div class="sidebar__top">
       <a class="brand" href="{% url 'core:home' %}">
         <img src="{% static 'img/mark.svg' %}" width="30" height="30" alt="">
         Renoverse
       </a>
       <span class="chip">{{ store_label }}</span>
+      <button class="btn btn--icon menu-toggle" type="button" aria-expanded="false" aria-controls="sidebar-body" aria-label="Menu">
+        {% include "partials/icon.html" with name="menu" %}
+      </button>
     </div>
 
-    <button class="quick-add" type="button">
-      <span class="quick-add__icon">{% include "partials/icon.html" with name="plus" %}</span>
-      <span class="quick-add__text">
-        <span class="quick-add__title">{{ shell.quick_title }}</span>
-        <span class="quick-add__hint">{{ shell.quick_hint }}</span>
-      </span>
-    </button>
-
-    <nav class="nav" aria-label="Main">
-      {% for item in nav_items %}
-        <a href="{{ item.url }}"{% if item.active %} class="is-active" aria-current="page"{% endif %}>
-          {% include "partials/icon.html" with name=item.icon %}
-          <span>{{ item.label }}</span>
-        </a>
-      {% endfor %}
-    </nav>
-
-    <section class="panel" aria-labelledby="live-panel">
-      <div class="panel__head"><h2 class="panel__title" id="live-panel">{{ shell.panel_title }}</h2></div>
-      <p class="panel__empty">{{ shell.panel_empty }}</p>
-    </section>
-
-    <div class="sidebar__spacer"></div>
-
-    <div class="user-row">
-      <span class="avatar">{{ user.initials }}</span>
-      <span class="user-row__text">
-        <span class="user-row__name">{{ user.display_name }}</span>
-        <span class="user-row__role">{{ user.role_label }}</span>
-      </span>
-      <form method="post" action="{% url 'accounts:logout' %}">
-        {% csrf_token %}
-        <button class="btn btn--icon" type="submit" aria-label="Sign out">{% include "partials/icon.html" with name="logout" %}</button>
-      </form>
-    </div>
-    {% if debug_tools %}
-      <a class="btn btn--quiet btn--block" href="{% url 'accounts:dev_login_as' %}">Switch role (dev)</a>
+    {% if quick_url %}
+      <a class="quick-add" href="{{ quick_url }}">
+        <span class="quick-add__icon">{% include "partials/icon.html" with name="plus" %}</span>
+        <span class="quick-add__text">
+          <span class="quick-add__title">{{ shell.quick_title }}</span>
+          <span class="quick-add__hint">{{ shell.quick_hint }}</span>
+        </span>
+      </a>
+    {% else %}
+      <button class="quick-add" type="button" disabled title="Arrives with projects in a later phase">
+        <span class="quick-add__icon">{% include "partials/icon.html" with name="plus" %}</span>
+        <span class="quick-add__text">
+          <span class="quick-add__title">{{ shell.quick_title }}</span>
+          <span class="quick-add__hint">{{ shell.quick_hint }}</span>
+        </span>
+      </button>
     {% endif %}
+
+    <div class="sidebar__body" id="sidebar-body">
+      <nav class="nav" aria-label="Main">
+        {% for item in nav_items %}
+          <a href="{{ item.url }}"{% if item.active %} class="is-active" aria-current="page"{% endif %}>
+            {% include "partials/icon.html" with name=item.icon %}
+            <span>{{ item.label }}</span>
+          </a>
+        {% endfor %}
+      </nav>
+
+      <section class="panel" aria-labelledby="live-panel">
+        <div class="panel__head"><h2 class="panel__title" id="live-panel">{{ shell.panel_title }}</h2></div>
+        {% for item in panel_items %}
+          <a class="panel__item" href="{{ item.url }}">
+            <span class="panel__item-text">
+              <span class="panel__item-title">{{ item.title }}</span>
+              <span class="panel__item-sub">{{ item.sub }}</span>
+            </span>
+            {% if item.badge %}<span class="badge badge--{{ item.tone }}">{{ item.badge }}</span>{% endif %}
+          </a>
+        {% empty %}
+          <p class="panel__empty">{{ shell.panel_empty }}</p>
+        {% endfor %}
+      </section>
+
+      <div class="sidebar__spacer"></div>
+
+      <div class="user-row">
+        <span class="avatar">{{ user.initials }}</span>
+        <span class="user-row__text">
+          <span class="user-row__name">{{ user.display_name }}</span>
+          <span class="user-row__role">{{ user.role_label }}</span>
+        </span>
+        <form method="post" action="{% url 'accounts:logout' %}">
+          {% csrf_token %}
+          <button class="btn btn--icon" type="submit" aria-label="Sign out">{% include "partials/icon.html" with name="logout" %}</button>
+        </form>
+      </div>
+      {% if debug_tools %}
+        <a class="btn btn--quiet btn--block" href="{% url 'accounts:dev_login_as' %}">Switch role (dev)</a>
+      {% endif %}
+    </div>
   </aside>
 
   <main class="main" id="main">
+    {% if messages %}
+      <div class="toasts" role="status">
+        {% for message in messages %}
+          <p class="toast toast--{{ message.tags }}">{{ message }}</p>
+        {% endfor %}
+      </div>
+    {% endif %}
     {% block content %}{% endblock %}
   </main>
 </div>
+<script>
+  (function () {
+    var sidebar = document.getElementById("sidebar");
+    var toggle = sidebar.querySelector(".menu-toggle");
+    toggle.addEventListener("click", function () {
+      var open = sidebar.classList.toggle("is-open");
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+  })();
+</script>
 {% endblock %}

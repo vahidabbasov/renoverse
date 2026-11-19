@@ -23,6 +23,16 @@ class Module:
     area: Area
     phase: int
     summary: str
+    #: Named URL of the real page once the section is built; None while it's a placeholder.
+    url_name: str | None = None
+
+    @property
+    def live(self) -> bool:
+        return self.url_name is not None
+
+    @property
+    def url(self) -> str:
+        return reverse(self.url_name) if self.url_name else reverse("core:module", args=[self.slug])
 
 
 #: Sections of the portal, in menu order. Each is a placeholder until its phase is built.
@@ -34,6 +44,7 @@ MODULES: list[Module] = [
         Area.LEADS,
         1,
         "A pipeline board from first call to signed contract, with follow-up nudges.",
+        url_name="crm:board",
     ),
     Module(
         "projects",
@@ -99,14 +110,14 @@ class RoleShell:
 
 ROLE_SHELL: dict[str, RoleShell] = {
     Role.CEO: RoleShell(
-        "Quick add",
-        "Lead, note or task",
-        "Company pulse",
-        "Sales, production and cash across every store will show here.",
+        "New lead",
+        "Phone, walk-in or web",
+        "Hot leads",
+        "The biggest leads close to signing will show here.",
     ),
     Role.STORE_MANAGER: RoleShell(
-        "Quick add",
-        "New lead, call note or visit",
+        "New lead",
+        "Phone, walk-in or web",
         "Hot leads",
         "Leads most likely to close, and your monthly goal.",
     ),
@@ -117,8 +128,8 @@ ROLE_SHELL: dict[str, RoleShell] = {
         "Consultations and showroom visits booked today.",
     ),
     Role.DESIGNER: RoleShell(
-        "Quick add",
-        "Note, photo or task",
+        "New lead",
+        "Referral or walk-in",
         "My leads",
         "Your consultations and designs that are due.",
     ),
@@ -159,6 +170,6 @@ def nav_for(user, current_path: str) -> list[NavItem]:
     items = [NavItem("My day", home_url, "home", current_path == home_url)]
     for module in MODULES:
         if can(user, module.area):
-            url = reverse("core:module", args=[module.slug])
+            url = module.url
             items.append(NavItem(module.title, url, module.icon, current_path.startswith(url)))
     return items

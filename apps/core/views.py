@@ -2,7 +2,7 @@ from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.utils import timezone
 
 from apps.accounts.permissions import Action, Area, can, rule_for
@@ -73,7 +73,8 @@ def access_summary(user) -> list[dict]:
 def home(request):
     now = timezone.localtime()
     user = request.user
-    upcoming = [m for m in MODULES if m.phase > 0 and can(user, m.area)]
+    upcoming = [m for m in MODULES if m.phase > 0 and not m.live and can(user, m.area)]
+    ready = [m for m in MODULES if m.live and can(user, m.area)]
     return render(
         request,
         "core/home.html",
@@ -82,6 +83,7 @@ def home(request):
             "today": now,
             "access": access_summary(user),
             "upcoming": upcoming,
+            "ready": ready,
         },
     )
 
@@ -93,6 +95,8 @@ def module(request, slug):
         raise Http404
     if not can(request.user, mod.area):
         raise PermissionDenied
+    if mod.live:
+        return redirect(mod.url)
     return render(request, "core/module.html", {"module": mod})
 
 

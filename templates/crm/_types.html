@@ -1,0 +1,7 @@
+<fieldset class="checks">
+  <legend>What do they want to renovate?</legend>
+  {% for choice in form.project_types %}
+    <label>{{ choice.tag }} {{ choice.choice_label }}</label>
+  {% endfor %}
+</fieldset>
+{% for error in form.project_types.errors %}<span class="field__error">{{ error }}</span>{% endfor %}

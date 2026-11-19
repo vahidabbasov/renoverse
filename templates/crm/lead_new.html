@@ -1,0 +1,65 @@
+{% extends "app.html" %}
+{% block title %}New lead{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'crm:board' %}">{% include "partials/icon.html" with name="arrow-left" size=16 %}Leads</a>
+<div class="page-head"><h1 class="page-title">New lead</h1></div>
+
+<form method="post" novalidate style="display: flex; flex-direction: column; gap: 16px; max-width: 900px">
+  {% csrf_token %}
+  {{ form.duplicate_choice }}
+
+  {% if form.duplicates %}
+    <section class="tile tile--problem" aria-labelledby="dupe-title">
+      <h2 class="tile__title" id="dupe-title">Is this someone we already know?</h2>
+      <p style="margin: 0 0 12px">We found a customer with the same phone or email. Pick one to keep everything in one place.</p>
+      <div class="dupes">
+        {% for c in form.duplicates %}
+          <label><input type="radio" name="duplicate_choice" value="{{ c.pk }}"> Add this lead to <strong>{{ c.name }}</strong> · {{ c.phone }}{% if c.email %} · {{ c.email }}{% endif %} · {{ c.store.short_name }}</label>
+        {% endfor %}
+        <label><input type="radio" name="duplicate_choice" value="new"> No, create a new customer</label>
+      </div>
+    </section>
+  {% elif form.non_field_errors %}
+    <p class="alert" role="alert">{{ form.non_field_errors|join:" " }}</p>
+  {% endif %}
+
+  <section class="tile form-section">
+    <h2 class="form-section__title">Customer</h2>
+    <div class="form-grid">
+      {% include "crm/_field.html" with field=form.first_name %}
+      {% include "crm/_field.html" with field=form.last_name %}
+      {% include "crm/_field.html" with field=form.phone %}
+      {% include "crm/_field.html" with field=form.email %}
+      {% include "crm/_field.html" with field=form.source %}
+      {% include "crm/_field.html" with field=form.referred_by %}
+    </div>
+  </section>
+
+  <section class="tile form-section">
+    <h2 class="form-section__title">Property</h2>
+    <div class="form-grid">
+      {% include "crm/_field.html" with field=form.street %}
+      {% include "crm/_field.html" with field=form.city %}
+      {% include "crm/_field.html" with field=form.state %}
+      {% include "crm/_field.html" with field=form.zip_code %}
+    </div>
+  </section>
+
+  <section class="tile form-section">
+    <h2 class="form-section__title">Project</h2>
+    {% include "crm/_types.html" %}
+    <div class="form-grid">
+      {% include "crm/_field.html" with field=form.store %}
+      {% include "crm/_field.html" with field=form.designer %}
+      {% include "crm/_field.html" with field=form.estimated_value %}
+      {% include "crm/_field.html" with field=form.next_step %}
+      {% include "crm/_field.html" with field=form.next_step_date %}
+    </div>
+  </section>
+
+  <div class="form-actions">
+    <button class="btn btn--primary" type="submit">Add lead</button>
+    <a class="btn" href="{% url 'crm:board' %}">Cancel</a>
+  </div>
+</form>
+{% endblock %}
