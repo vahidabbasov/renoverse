@@ -61,10 +61,10 @@
 
       <div class="user-row">
         <span class="avatar">{{ user.initials }}</span>
-        <span class="user-row__text">
+        <a class="user-row__text user-row__link" href="{% url 'accounts:password_change' %}" title="Change your password">
           <span class="user-row__name">{{ user.display_name }}</span>
           <span class="user-row__role">{{ user.role_label }}</span>
-        </span>
+        </a>
         <form method="post" action="{% url 'accounts:logout' %}">
           {% csrf_token %}
           <button class="btn btn--icon" type="submit" aria-label="Sign out">{% include "partials/icon.html" with name="logout" %}</button>

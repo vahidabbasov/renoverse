@@ -1,12 +1,38 @@
 {% extends "app.html" %}
-{% block title %}Edit lead{% endblock %}
+{% block title %}Edit {{ lead.customer.name }}{% endblock %}
 {% block content %}
 <a class="back-link" href="{% url 'crm:lead' lead.pk %}">{% include "partials/icon.html" with name="arrow-left" size=16 %}{{ lead.customer.name }}</a>
 <div class="page-head"><h1 class="page-title">Edit lead</h1></div>
 
 <form method="post" novalidate style="display: flex; flex-direction: column; gap: 16px; max-width: 900px">
   {% csrf_token %}
+  {% if form.errors %}<p class="alert" role="alert">Some fields need another look. They're marked below.</p>{% endif %}
+
   <section class="tile form-section">
+    <h2 class="form-section__title">Customer</h2>
+    {% if lead.customer.leads.count > 1 %}<p class="field__help" style="margin: -6px 0 0">This customer has {{ lead.customer.leads.count }} leads. Changes here update all of them.</p>{% endif %}
+    <div class="form-grid">
+      {% include "crm/_field.html" with field=form.first_name %}
+      {% include "crm/_field.html" with field=form.last_name %}
+      {% include "crm/_field.html" with field=form.phone %}
+      {% include "crm/_field.html" with field=form.email %}
+      {% include "crm/_field.html" with field=form.source %}
+      {% include "crm/_field.html" with field=form.referred_by %}
+    </div>
+  </section>
+
+  <section class="tile form-section">
+    <h2 class="form-section__title">Property</h2>
+    <div class="form-grid">
+      {% include "crm/_field.html" with field=form.street %}
+      {% include "crm/_field.html" with field=form.city %}
+      {% include "crm/_field.html" with field=form.state %}
+      {% include "crm/_field.html" with field=form.zip_code %}
+    </div>
+  </section>
+
+  <section class="tile form-section">
+    <h2 class="form-section__title">Project</h2>
     {% include "crm/_types.html" %}
     <div class="form-grid">
       {% include "crm/_field.html" with field=form.designer %}
@@ -16,6 +42,7 @@
     </div>
     {% if not show_values %}<input type="hidden" name="estimated_value" value="{{ lead.estimated_value|default_if_none:'' }}">{% endif %}
   </section>
+
   <div class="form-actions">
     <button class="btn btn--primary" type="submit">Save changes</button>
     <a class="btn" href="{% url 'crm:lead' lead.pk %}">Cancel</a>

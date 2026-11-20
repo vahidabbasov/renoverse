@@ -1,0 +1,85 @@
+{% extends "app.html" %}
+{% block title %}{% if is_new %}Add person{% else %}{{ person.display_name }}{% endif %}{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'accounts:team' %}">{% include "partials/icon.html" with name="arrow-left" size=16 %}Team</a>
+<div class="page-head">
+  <div>
+    <h1 class="page-title">{% if is_new %}Add a person{% else %}{{ person.display_name }}{% endif %}</h1>
+    {% if not is_new %}<p class="eyebrow">{{ person.role_label }}{% if not person.is_active %} · Inactive{% endif %}</p>{% endif %}
+  </div>
+</div>
+
+<div class="row" style="align-items: flex-start">
+  <form method="post" novalidate style="flex: 3 1 480px; display: flex; flex-direction: column; gap: 16px">
+    {% csrf_token %}
+    {% if form.errors %}<p class="alert" role="alert">Some fields need another look. They're marked below.</p>{% endif %}
+
+    <section class="tile form-section">
+      <h2 class="form-section__title">Who they are</h2>
+      <div class="form-grid">
+        {% include "crm/_field.html" with field=form.first_name %}
+        {% include "crm/_field.html" with field=form.last_name %}
+        {% include "crm/_field.html" with field=form.company %}
+        {% include "crm/_field.html" with field=form.email %}
+        {% include "crm/_field.html" with field=form.phone %}
+      </div>
+    </section>
+
+    <section class="tile form-section">
+      <h2 class="form-section__title">Sign-in</h2>
+      <div class="form-grid">
+        {% include "crm/_field.html" with field=form.username %}
+        {% if is_new %}{% include "crm/_field.html" with field=form.password %}{% endif %}
+      </div>
+    </section>
+
+    <section class="tile form-section">
+      <h2 class="form-section__title">Role and stores</h2>
+      {% if is_self %}<p class="field__help" style="margin: -6px 0 0">You can't change your own role or stores. Ask the CEO.</p>{% endif %}
+      <div class="form-grid">
+        {% include "crm/_field.html" with field=form.role %}
+      </div>
+      <fieldset class="checks">
+        <legend>{{ form.stores.label }}</legend>
+        {% for choice in form.stores %}<label>{{ choice.tag }} {{ choice.choice_label }}</label>{% empty %}<span class="field__help">No stores to choose from.</span>{% endfor %}
+      </fieldset>
+      {% for error in form.stores.errors %}<span class="field__error">{{ error }}</span>{% endfor %}
+      <p class="field__help" style="margin: 0">CEO, warehouse and accounting see every store, so they don't need one picked.</p>
+    </section>
+
+    <div class="form-actions">
+      <button class="btn btn--primary" type="submit">{% if is_new %}Add person{% else %}Save changes{% endif %}</button>
+      <a class="btn" href="{% url 'accounts:team' %}">Cancel</a>
+    </div>
+  </form>
+
+  {% if not is_new %}
+    <aside style="flex: 1 1 280px; display: flex; flex-direction: column; gap: 16px">
+      {% if is_self %}
+        <section class="tile">
+          <h2 class="tile__title">Your password</h2>
+          <a class="btn btn--block" href="{% url 'accounts:password_change' %}">Change my password</a>
+        </section>
+      {% elif can_manage %}
+        <section class="tile">
+          <h2 class="tile__title">Reset password</h2>
+          <form method="post" action="{% url 'accounts:person_reset_password' person.pk %}" style="display: flex; flex-direction: column; gap: 10px">
+            {% csrf_token %}
+            {% include "crm/_field.html" with field=reset_form.password %}
+            <span class="field__help">They'll be asked to choose their own the next time they sign in.</span>
+            <button class="btn" type="submit">Set temporary password</button>
+          </form>
+        </section>
+        <section class="tile {% if person.is_active %}tile--problem{% endif %}">
+          <h2 class="tile__title">{% if person.is_active %}Deactivate{% else %}Reactivate{% endif %}</h2>
+          <p class="list-row__sub" style="margin: 0 0 12px">{% if person.is_active %}They won't be able to sign in. Their leads, notes and history stay.{% else %}Let them sign in again with their old password.{% endif %}</p>
+          <form method="post" action="{% url 'accounts:person_toggle_active' person.pk %}"{% if person.is_active %} onsubmit="return confirm('Stop {{ person.display_name|escapejs }} from signing in?')"{% endif %}>
+            {% csrf_token %}
+            <button class="btn{% if not person.is_active %} btn--primary{% endif %}" type="submit">{% if person.is_active %}Deactivate {{ person.first_name|default:person.display_name }}{% else %}Reactivate{% endif %}</button>
+          </form>
+        </section>
+      {% endif %}
+    </aside>
+  {% endif %}
+</div>
+{% endblock %}

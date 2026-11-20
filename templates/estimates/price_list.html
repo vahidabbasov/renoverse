@@ -1,0 +1,96 @@
+{% extends "app.html" %}
+{% load crm_tags %}
+{% block title %}Price list{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Labor and materials by trade</p>
+    <h1 class="page-title">Price list</h1>
+  </div>
+  <div class="form-actions" style="align-items: center">
+    <form class="search" method="get" role="search" style="width: 280px">
+      {% include "partials/icon.html" with name="search" %}
+      <label class="visually-hidden" for="q">Search the price list</label>
+      <input id="q" type="search" name="q" value="{{ query }}" placeholder="Search items">
+      {% if show_archived %}<input type="hidden" name="archived" value="1">{% endif %}
+    </form>
+    {% if can_edit %}
+      <a class="btn btn--primary" href="{% url 'estimates:price_item_new' %}">{% include "partials/icon.html" with name="plus" %}New item</a>
+    {% elif can_request %}
+      <a class="btn" href="{% url 'estimates:price_item_new' %}">{% include "partials/icon.html" with name="plus" %}Suggest an item</a>
+    {% endif %}
+  </div>
+</div>
+
+{% if can_approve and changes %}
+  <section class="tile tile--accent" aria-labelledby="pending-title" style="gap: 12px">
+    <span class="tile__label" id="pending-title">{{ changes|length }} price change{{ changes|length|pluralize }} waiting for you</span>
+    {% for c in changes %}
+      <div class="change-card">
+        <div style="min-width: 0">
+          <strong>{% if c.is_new_item %}New item: {% endif %}{{ c.name }}</strong>
+          <div class="change-card__prices">
+            {% if c.old_price is not None and c.old_price != c.unit_price %}Price {{ c.old_price|money }} → <strong>{{ c.unit_price|money }}</strong>{% else %}Price <strong>{{ c.unit_price|money }}</strong>{% endif %}
+            · {% if c.old_cost is not None and c.old_cost != c.unit_cost %}cost {{ c.old_cost|money }} → <strong>{{ c.unit_cost|money }}</strong>{% else %}cost {{ c.unit_cost|money }}{% endif %}
+            / {{ c.get_unit_display }}{% if not c.is_active %} · <strong>archive it</strong>{% endif %}
+          </div>
+          <div style="font-size: 13px">“{{ c.reason }}” — {{ c.requested_by.display_name }}, {{ c.requested_at|date:"M j" }}</div>
+        </div>
+        <form method="post" action="{% url 'estimates:price_change_review' c.pk %}" class="change-card__actions">
+          {% csrf_token %}
+          <label class="visually-hidden" for="note-{{ c.pk }}">Note</label>
+          <input id="note-{{ c.pk }}" name="note" placeholder="Note (optional)">
+          <button class="btn btn--dark" type="submit" name="decision" value="approve">Approve</button>
+          <button class="btn" type="submit" name="decision" value="reject" style="border-color: var(--on-brass); color: var(--on-brass)">Reject</button>
+        </form>
+      </div>
+    {% endfor %}
+  </section>
+{% elif can_request and changes %}
+  <details class="tile more" style="padding: 18px 22px">
+    <summary style="margin: 0"><span class="more__closed">Your price suggestions ({{ changes|length }})</span><span class="more__open">Hide your suggestions</span>{% include "partials/icon.html" with name="chevron" size=16 %}</summary>
+    {% for c in changes %}
+      <div class="list-row">
+        <span>{{ c.name }} · {{ c.unit_price|money }}/{{ c.get_unit_display }}<br><span class="list-row__sub">“{{ c.reason }}” · {{ c.requested_at|date:"M j" }}{% if c.review_note %} · CEO: {{ c.review_note }}{% endif %}</span></span>
+        <span class="badge {% if c.status == 'approved' %}badge--ok{% elif c.status == 'rejected' %}badge--danger{% else %}badge--warn{% endif %}">{{ c.get_status_display }}</span>
+      </div>
+    {% endfor %}
+  </details>
+{% endif %}
+
+<p class="list-row__sub" style="margin: 0">
+  {% if can_edit %}Your changes apply right away. Estimates already made keep their prices.
+  {% elif can_request %}Suggest a change and the CEO approves it. Estimates already made keep their prices.
+  {% else %}Prices are set by the CEO.{% endif %}
+  {% if can_edit or can_request %}
+    · {% if show_archived %}<a href="{% url 'estimates:price_list' %}">Hide archived items</a>{% else %}<a href="?archived=1">Show archived items</a>{% endif %}
+  {% endif %}
+</p>
+
+{% for trade, items in groups %}
+  <section class="tile" aria-label="{{ trade }}">
+    <h2 class="tile__title">{{ trade }}</h2>
+    {% for item in items %}
+      <div class="list-row">
+        <span style="display: flex; flex-direction: column; min-width: 0">
+          <span>{{ item.name }}{% if not item.is_active %} <span class="badge badge--neutral">Archived</span>{% endif %}</span>
+          <span class="list-row__sub">{{ item.get_kind_display }}{% if item.description %} · {{ item.description }}{% endif %}</span>
+        </span>
+        <span style="display: flex; align-items: center; gap: 14px">
+          <span style="display: flex; flex-direction: column; align-items: flex-end; white-space: nowrap">
+            {% if show_prices %}<strong>{{ item.unit_price|money }} / {{ item.get_unit_display }}</strong>{% else %}<span class="list-row__sub">per {{ item.get_unit_display }}</span>{% endif %}
+            {% if show_costs %}<span class="list-row__sub">cost {{ item.unit_cost|money }}</span>{% endif %}
+          </span>
+          {% if can_edit %}
+            <a class="btn btn--icon" href="{% url 'estimates:price_item_edit' item.pk %}" aria-label="Edit {{ item.name }}">{% include "partials/icon.html" with name="edit" size=16 %}</a>
+          {% elif can_request %}
+            <a class="btn btn--icon" href="{% url 'estimates:price_item_edit' item.pk %}" aria-label="Suggest a change to {{ item.name }}" title="Suggest a change">{% include "partials/icon.html" with name="edit" size=16 %}</a>
+          {% endif %}
+        </span>
+      </div>
+    {% endfor %}
+  </section>
+{% empty %}
+  <div class="empty"><h2>No items found</h2><p>Try a different search.</p></div>
+{% endfor %}
+{% endblock %}

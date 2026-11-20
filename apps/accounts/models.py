@@ -44,6 +44,9 @@ class User(AbstractUser):
         max_length=120, blank=True, help_text="For subcontractors: their company name."
     )
     phone = models.CharField(max_length=30, blank=True)
+    must_change_password = models.BooleanField(
+        default=False, help_text="Set when someone else chose the password (new or reset)."
+    )
 
     class Meta:
         ordering = ["first_name", "last_name"]

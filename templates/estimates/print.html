@@ -1,0 +1,98 @@
+{% load static crm_tags %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Estimate {{ estimate.display_number }} · Renoverse</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root { --forest: #1F3A2E; --brass: #A87F2A; --ink: #14201A; --muted: #5B6660; --line: #E4DED1; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #ECE7DC; color: var(--ink); font: 14px/1.5 Inter, system-ui, sans-serif; }
+    .sheet { max-width: 820px; margin: 32px auto; background: #FFFFFF; padding: 48px 52px; border-radius: 6px; }
+    header { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; padding-bottom: 24px; border-bottom: 3px solid var(--forest); }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand strong { font-family: Fraunces, Georgia, serif; font-size: 26px; color: var(--forest); }
+    .brand small { display: block; color: var(--brass); letter-spacing: 0.18em; font-size: 10px; font-weight: 600; }
+    .meta { text-align: right; color: var(--muted); }
+    .meta h1 { margin: 0 0 4px; font-size: 22px; color: var(--ink); }
+    .parties { display: flex; justify-content: space-between; gap: 24px; margin: 28px 0; }
+    .parties h2 { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
+    h3 { font-family: Fraunces, Georgia, serif; font-size: 18px; color: var(--forest); margin: 28px 0 8px; }
+    table { width: 100%; border-collapse: collapse; }
+    th { text-align: left; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); padding: 8px 0; }
+    td { padding: 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+    .num { text-align: right; white-space: nowrap; }
+    .room-total td { font-weight: 600; border-bottom: 0; }
+    .totals { margin: 28px 0 0 auto; width: 320px; }
+    .totals div { display: flex; justify-content: space-between; padding: 6px 0; }
+    .totals .grand { border-top: 2px solid var(--forest); margin-top: 6px; padding-top: 10px; font-size: 18px; font-weight: 700; }
+    .notes { margin-top: 28px; color: var(--muted); white-space: pre-line; }
+    .sign { display: flex; gap: 32px; margin-top: 48px; }
+    .sign div { flex: 1; border-top: 1px solid var(--ink); padding-top: 6px; color: var(--muted); font-size: 12px; }
+    .toolbar { max-width: 820px; margin: 24px auto 0; display: flex; justify-content: flex-end; gap: 8px; }
+    .toolbar button { font: inherit; font-weight: 600; background: var(--forest); color: #FFFFFF; border: 0; border-radius: 10px; padding: 10px 16px; cursor: pointer; }
+    @media print {
+      body { background: #FFFFFF; }
+      .sheet { margin: 0; padding: 0; max-width: none; }
+      .toolbar { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar"><button type="button" onclick="window.print()">Print or save as PDF</button></div>
+  <main class="sheet">
+    <header>
+      <div class="brand">
+        <svg width="44" height="44" viewBox="0 0 60 60" aria-hidden="true"><path d="M14 52 V24 L30 10 L46 24 V36 H14" fill="none" stroke="#1F3A2E" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M30 36 L46 52" fill="none" stroke="#A87F2A" stroke-width="6" stroke-linecap="round"/></svg>
+        <div><strong>Renoverse</strong><small>WHOLE-HOME RENOVATION</small></div>
+      </div>
+      <div class="meta">
+        <h1>Estimate {{ estimate.display_number }}</h1>
+        <div>{% if estimate.status == "draft" %}{% now "F j, Y" %} · Draft{% else %}{{ estimate.sent_at|default:estimate.updated_at|date:"F j, Y" }}{% endif %}</div>
+        <div>{{ estimate.lead.store }}</div>
+      </div>
+    </header>
+
+    <section class="parties">
+      <div>
+        <h2>Prepared for</h2>
+        <strong>{{ estimate.lead.customer.name }}</strong><br>
+        {{ estimate.lead.home.street }}<br>{{ estimate.lead.home.city }}, {{ estimate.lead.home.state }} {{ estimate.lead.home.zip_code }}
+      </div>
+      <div style="text-align: right">
+        <h2>Project</h2>
+        <strong>{{ estimate.title }}</strong><br>
+        {% if estimate.lead.designer %}Designer: {{ estimate.lead.designer.display_name }}{% endif %}
+      </div>
+    </section>
+
+    {% for room in rooms %}
+      <h3>{{ room.name }}</h3>
+      <table>
+        <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Amount</th></tr></thead>
+        <tbody>
+          {% for line in room.lines.all %}
+            <tr><td>{{ line.description }}</td><td class="num">{{ line.quantity|floatformat:"-2" }} {{ line.get_unit_display }}</td><td class="num">{{ line.unit_price|money }}</td><td class="num">{{ line.total|money }}</td></tr>
+          {% endfor %}
+          <tr class="room-total"><td colspan="3">{{ room.name }} total</td><td class="num">{{ room.total|money }}</td></tr>
+        </tbody>
+      </table>
+    {% endfor %}
+
+    <div class="totals">
+      <div><span>Subtotal</span><span>{{ totals.subtotal|money }}</span></div>
+      {% if totals.discount %}<div><span>Discount ({{ estimate.discount_percent|floatformat:"-2" }}%)</span><span>−{{ totals.discount|money }}</span></div>{% endif %}
+      <div><span>Sales tax on materials</span><span>{{ totals.tax|money }}</span></div>
+      <div class="grand"><span>Total</span><span>{{ totals.total|money }}</span></div>
+    </div>
+
+    {% if estimate.notes %}<p class="notes">{{ estimate.notes }}</p>{% endif %}
+
+    <div class="sign">
+      <div>Customer signature and date{% if estimate.signed_name %}<br><strong style="color: var(--ink)">{{ estimate.signed_name }} · {{ estimate.signed_at|date:"M j, Y" }}</strong>{% endif %}</div>
+      <div>Renoverse representative</div>
+    </div>
+  </main>
+</body>
+</html>

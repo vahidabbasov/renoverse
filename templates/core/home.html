@@ -31,20 +31,21 @@
 
 <div class="row">
   <section class="tile" style="flex: 3 1 480px" aria-labelledby="access-title">
-    <h2 class="tile__title" id="access-title">What you can do</h2>
-    <div class="access">
-      {% for row in access %}
-        <div class="access__row">
-          <strong>{{ row.label }}</strong>
-          <span class="access__actions">
-            {% for action in row.actions %}
-              <span class="badge {% if action == 'Delete' %}badge--danger{% elif action == 'Approve' %}badge--warn{% elif action == 'Request' %}badge--info{% else %}badge--neutral{% endif %}">{{ action }}</span>
-            {% endfor %}
-          </span>
-          <span class="access__scope">{{ row.scope }}</span>
-        </div>
-      {% endfor %}
+    <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px">
+      <h2 class="tile__title" id="access-title">What you can do</h2>
+      <span class="list-row__sub">{{ access|length }} areas</span>
     </div>
+    <div class="access">
+      {% for row in access|slice:":5" %}{% include "core/_access_row.html" %}{% endfor %}
+    </div>
+    {% if access|length > 5 %}
+      <details class="more">
+        <summary><span class="more__closed">Show the other {{ access|length|add:"-5" }}</span><span class="more__open">Show less</span>{% include "partials/icon.html" with name="chevron" size=16 %}</summary>
+        <div class="access">
+          {% for row in access|slice:"5:" %}{% include "core/_access_row.html" %}{% endfor %}
+        </div>
+      </details>
+    {% endif %}
   </section>
 
   <section class="tile" style="flex: 2 1 300px" aria-labelledby="next-title">

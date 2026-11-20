@@ -1,0 +1,9 @@
+<div class="access__row">
+  <strong>{{ row.label }}</strong>
+  <span class="access__actions">
+    {% for action in row.actions %}
+      <span class="badge {% if action == 'Delete' %}badge--danger{% elif action == 'Approve' %}badge--warn{% elif action == 'Request' %}badge--info{% else %}badge--neutral{% endif %}">{{ action }}</span>
+    {% endfor %}
+  </span>
+  <span class="access__scope">{{ row.scope }}</span>
+</div>

@@ -78,6 +78,11 @@ class Command(BaseCommand):
         from apps.crm.demo import create_demo_leads
 
         create_demo_leads(self.stdout)
+
+        from apps.estimates.demo import create_demo_estimates, create_demo_price_list
+
+        create_demo_price_list(self.stdout)
+        create_demo_estimates(self.stdout)
         self.stdout.write(
             self.style.SUCCESS(f"Seeded {len(STORES)} stores and {len(PEOPLE)} people.")
         )

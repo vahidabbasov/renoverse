@@ -47,6 +47,15 @@ MODULES: list[Module] = [
         url_name="crm:board",
     ),
     Module(
+        "price-list",
+        "Price list",
+        "tag",
+        Area.PRICE_LIST,
+        2,
+        "Labor and material prices by trade, used to build estimates.",
+        url_name="estimates:price_list",
+    ),
+    Module(
         "projects",
         "Projects",
         "clipboard",
@@ -94,7 +103,15 @@ MODULES: list[Module] = [
         6,
         "Pipeline, close rates, production value, collections and profit by job type.",
     ),
-    Module("team", "Team", "people", Area.USERS, 0, "People, roles and stores."),
+    Module(
+        "team",
+        "Team",
+        "people",
+        Area.USERS,
+        0,
+        "People, roles and stores.",
+        url_name="accounts:team",
+    ),  # fmt: skip
 ]
 
 MODULES_BY_SLUG = {m.slug: m for m in MODULES}

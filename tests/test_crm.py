@@ -258,3 +258,70 @@ def test_menu_links_leads_to_the_real_board(client, make_user):
     leads = next(item for item in menu if item.label == "Leads")
     assert leads.url == reverse("crm:board")
     assert client.get(leads.url).templates[0].name == "crm/board.html"
+
+
+# ---------- Editing customer details ----------
+
+
+def edit_data(lead, **overrides):
+    data = {
+        "first_name": lead.customer.first_name,
+        "last_name": lead.customer.last_name,
+        "phone": lead.customer.phone,
+        "email": lead.customer.email,
+        "source": lead.customer.source,
+        "referred_by": lead.customer.referred_by,
+        "street": lead.home.street,
+        "city": lead.home.city,
+        "state": lead.home.state,
+        "zip_code": lead.home.zip_code,
+        "project_types": lead.project_types,
+        "estimated_value": lead.estimated_value,
+        "next_step": lead.next_step,
+    }
+    data.update(overrides)
+    return data
+
+
+@pytest.mark.django_db
+def test_editing_updates_customer_address_and_logs_what_changed(client, make_user, make_lead):
+    lead = make_lead()
+    client.force_login(make_user(Role.STORE_MANAGER))
+    response = client.post(
+        reverse("crm:lead_edit", args=[lead.pk]),
+        edit_data(lead, phone="(443) 555-9999", street="9 New Rd", state="md"),
+    )
+    assert response.status_code == 302
+    lead.refresh_from_db()
+    assert lead.customer.phone_digits == "4435559999"
+    assert lead.home.street == "9 New Rd" and lead.home.state == "MD"
+    note = lead.activities.first().body
+    assert "phone" in note and "street address" in note
+
+
+@pytest.mark.django_db
+def test_editing_rejects_a_phone_used_by_another_customer(client, make_user, make_lead):
+    lead, other = make_lead(), make_lead()
+    client.force_login(make_user(Role.STORE_MANAGER))
+    response = client.post(
+        reverse("crm:lead_edit", args=[lead.pk]), edit_data(lead, phone=other.customer.phone)
+    )
+    assert response.status_code == 200
+    assert "phone" in response.context["form"].errors
+
+
+@pytest.mark.django_db
+def test_roles_without_edit_cannot_change_customer_details(client, make_user, make_lead):
+    lead = make_lead()
+    client.force_login(make_user(Role.ACCOUNTANT))
+    assert client.post(reverse("crm:lead_edit", args=[lead.pk]), edit_data(lead)).status_code == 403
+
+
+# ---------- Admin look ----------
+
+
+@pytest.mark.django_db
+def test_admin_uses_renoverse_branding(client, make_user):
+    client.force_login(make_user(Role.CEO, is_staff=True, is_superuser=True))
+    page = client.get("/admin/").content
+    assert b"css/admin.css" in page and b"Back to the portal" in page

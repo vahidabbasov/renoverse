@@ -109,17 +109,71 @@ class NewLeadForm(LeadDetailsMixin):
         return None
 
 
+CUSTOMER_FIELDS = ["first_name", "last_name", "phone", "email", "source", "referred_by"]
+HOME_FIELDS = ["street", "city", "state", "zip_code"]
+LEAD_FIELDS = ["project_types", "estimated_value", "designer", "next_step", "next_step_date"]
+
+
 class EditLeadForm(LeadDetailsMixin):
+    """Edit the customer, their address and the lead in one place."""
+
+    first_name = forms.CharField(max_length=80)
+    last_name = forms.CharField(max_length=80, required=False)
+    phone = forms.CharField(max_length=30, widget=forms.TextInput(attrs={"type": "tel"}))
+    email = forms.EmailField(required=False)
+    source = forms.ChoiceField(choices=Source.choices, label="Lead source")
+    referred_by = forms.CharField(max_length=120, required=False, label="Referred by")
+    street = forms.CharField(max_length=160, label="Street address")
+    city = forms.CharField(max_length=80)
+    state = forms.CharField(max_length=2)
+    zip_code = forms.CharField(max_length=10, label="ZIP")
+
     def __init__(self, *args, lead, **kwargs):
-        initial = {
-            "project_types": lead.project_types,
-            "estimated_value": lead.estimated_value,
-            "designer": lead.designer_id,
-            "next_step": lead.next_step,
-            "next_step_date": lead.next_step_date,
-        }
+        self.lead = lead
+        initial = {name: getattr(lead, name) for name in LEAD_FIELDS}
+        initial["designer"] = lead.designer_id
+        initial.update({name: getattr(lead.customer, name) for name in CUSTOMER_FIELDS})
+        initial.update({name: getattr(lead.home, name) for name in HOME_FIELDS})
         super().__init__(*args, initial=initial, **kwargs)
         self.fields["designer"].queryset = designers_for(Store.objects.filter(pk=lead.store_id))
+
+    def clean_phone(self):
+        phone = self.cleaned_data["phone"]
+        digits = normalize_phone(phone)
+        if len(digits) < 10:
+            raise forms.ValidationError("Enter a 10-digit phone number.")
+        other = (
+            Customer.objects.filter(phone_digits=digits).exclude(pk=self.lead.customer_id).first()
+        )
+        if other:
+            raise forms.ValidationError(f"{other.name} already uses this phone number.")
+        return phone
+
+    def clean_state(self):
+        return self.cleaned_data["state"].strip().upper()
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("source") == Source.REFERRAL and not cleaned.get("referred_by"):
+            self.add_error("referred_by", "Who referred them? It helps thank the right person.")
+        return cleaned
+
+    def changed_labels(self) -> list[str]:
+        return [self.fields[name].label or name.replace("_", " ") for name in self.changed_data]
+
+    def save(self):
+        data = self.cleaned_data
+        customer, home, lead = self.lead.customer, self.lead.home, self.lead
+        for name in CUSTOMER_FIELDS:
+            setattr(customer, name, data[name])
+        for name in HOME_FIELDS:
+            setattr(home, name, data[name])
+        for name in LEAD_FIELDS:
+            setattr(lead, name, data[name])
+        customer.save()
+        home.save()
+        lead.save()
+        return lead
 
 
 class MoveStageForm(forms.Form):

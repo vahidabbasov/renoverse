@@ -1,0 +1,70 @@
+{% extends "app.html" %}
+{% block title %}Team{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">{{ store_label }} · {{ rows|length }} {% if filters.status == "inactive" %}inactive{% else %}people{% endif %}</p>
+    <h1 class="page-title">Team</h1>
+  </div>
+  {% if can_add %}<a class="btn btn--primary" href="{% url 'accounts:person_new' %}">{% include "partials/icon.html" with name="plus" %}Add person</a>{% endif %}
+</div>
+
+<form class="filters" method="get" aria-label="Filter people">
+  <label class="search" style="width: 260px">
+    {% include "partials/icon.html" with name="search" %}
+    <span class="visually-hidden">Search people</span>
+    <input type="search" name="q" value="{{ filters.q }}" placeholder="Search by name">
+  </label>
+  <label class="select-pill{% if filters.role %} is-set{% endif %}">
+    <span class="select-pill__label">Role</span>
+    <select name="role" onchange="this.form.submit()">
+      <option value="">All</option>
+      {% for value, label in roles %}<option value="{{ value }}"{% if filters.role == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    {% include "partials/icon.html" with name="chevron" size=16 %}
+  </label>
+  {% if stores|length > 1 %}
+    <label class="select-pill{% if filters.store %} is-set{% endif %}">
+      <span class="select-pill__label">Store</span>
+      <select name="store" onchange="this.form.submit()">
+        <option value="">All</option>
+        {% for s in stores %}<option value="{{ s.pk }}"{% if filters.store == s.pk|stringformat:"s" %} selected{% endif %}>{{ s.short_name }}</option>{% endfor %}
+      </select>
+      {% include "partials/icon.html" with name="chevron" size=16 %}
+    </label>
+  {% endif %}
+  <label class="select-pill{% if filters.status != 'active' %} is-set{% endif %}">
+    <span class="select-pill__label">Status</span>
+    <select name="status" onchange="this.form.submit()">
+      <option value="active"{% if filters.status == "active" %} selected{% endif %}>Active</option>
+      <option value="inactive"{% if filters.status == "inactive" %} selected{% endif %}>Inactive</option>
+      <option value="all"{% if filters.status == "all" %} selected{% endif %}>Everyone</option>
+    </select>
+    {% include "partials/icon.html" with name="chevron" size=16 %}
+  </label>
+</form>
+
+<section class="tile" style="padding: 8px 22px" aria-label="People">
+  {% for row in rows %}
+    {% with p=row.person %}
+      <div class="list-row person-row{% if not p.is_active %} is-inactive{% endif %}">
+        <span style="display: flex; align-items: center; gap: 12px; min-width: 0">
+          <span class="avatar avatar--soft">{{ p.initials }}</span>
+          <span style="display: flex; flex-direction: column; min-width: 0">
+            <strong>{{ p.display_name }}{% if p == user %} <span class="list-row__sub">(you)</span>{% endif %}</strong>
+            <span class="list-row__sub">{{ p.username }}{% if p.email %} · {{ p.email }}{% endif %}</span>
+          </span>
+        </span>
+        <span class="person-row__meta">
+          <span class="badge badge--neutral">{{ p.role_label }}</span>
+          <span class="list-row__sub">{% for s in p.stores.all %}{{ s.short_name }}{% if not forloop.last %}, {% endif %}{% empty %}All stores{% endfor %}</span>
+          {% if not p.is_active %}<span class="badge badge--danger">Inactive</span>{% elif p.must_change_password %}<span class="badge badge--info">Temporary password</span>{% endif %}
+          {% if row.manageable or p == user %}<a class="btn" href="{% url 'accounts:person_edit' p.pk %}">{% if p == user %}Your details{% else %}Manage{% endif %}</a>{% endif %}
+        </span>
+      </div>
+    {% endwith %}
+  {% empty %}
+    <div class="empty" style="margin: 14px 0"><h2>No one matches</h2><p>Try clearing the filters.</p></div>
+  {% endfor %}
+</section>
+{% endblock %}

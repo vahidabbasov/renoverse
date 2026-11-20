@@ -15,7 +15,7 @@
       <span class="tags">{% for label in lead.project_type_labels %}<span class="tag">{{ label }}</span>{% endfor %}</span>
       <p class="list-row__sub" style="margin: 0">{{ lead.home }} · {{ lead.store.short_name }}{% if show_values and lead.estimated_value %} · Estimate {{ lead.estimated_value|money }}{% endif %}</p>
     </div>
-    {% if can_edit %}<a class="btn" href="{% url 'crm:lead_edit' lead.pk %}">Edit lead</a>{% endif %}
+    {% if can_edit %}<a class="btn" href="{% url 'crm:lead_edit' lead.pk %}">{% include "partials/icon.html" with name="edit" size=16 %}Edit details</a>{% endif %}
   </div>
 
   <ol class="stepper" aria-label="Sales stages">
@@ -49,6 +49,34 @@
       {% endif %}
     </section>
 
+    {% if can_see_estimates %}
+      <section class="tile" aria-labelledby="est-title">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 4px">
+          <h2 class="tile__title" id="est-title" style="margin: 0">Estimates</h2>
+          {% if can_create_estimate %}
+            <form method="post" action="{% url 'estimates:new' lead.pk %}">
+              {% csrf_token %}
+              <button class="btn btn--primary" type="submit">{% include "partials/icon.html" with name="plus" %}New estimate</button>
+            </form>
+          {% endif %}
+        </div>
+        {% for row in estimates %}
+          <a class="list-row" href="{% url 'estimates:detail' row.obj.pk %}" style="text-decoration: none; color: inherit">
+            <span style="display: flex; flex-direction: column">
+              <strong>{{ row.obj.display_number }} · {{ row.obj.title }}</strong>
+              <span class="list-row__sub">Updated {{ row.obj.updated_at|date:"M j" }}</span>
+            </span>
+            <span style="display: flex; align-items: center; gap: 10px">
+              {% if show_values %}<strong>{{ row.totals.total|money }}</strong>{% endif %}
+              <span class="badge {% if row.obj.status == 'signed' %}badge--ok{% elif row.obj.status == 'sent' %}badge--warn{% elif row.obj.status == 'declined' %}badge--danger{% else %}badge--neutral{% endif %}">{{ row.obj.get_status_display }}</span>
+            </span>
+          </a>
+        {% empty %}
+          <p class="list-row__sub" style="margin: 0">No estimates yet.{% if can_create_estimate %} Start one when the design is ready.{% endif %}</p>
+        {% endfor %}
+      </section>
+    {% endif %}
+
     <section class="tile" aria-labelledby="activity-title">
       <h2 class="tile__title" id="activity-title">Activity</h2>
       {% if can_edit %}
@@ -79,7 +107,10 @@
 
   <div style="flex: 2 1 300px; display: flex; flex-direction: column; gap: 16px">
     <section class="tile" aria-labelledby="cust-title">
-      <h2 class="tile__title" id="cust-title">Customer</h2>
+      <div style="display: flex; justify-content: space-between; align-items: baseline">
+        <h2 class="tile__title" id="cust-title">Customer</h2>
+        {% if can_edit %}<a href="{% url 'crm:lead_edit' lead.pk %}" style="font-size: 13px; font-weight: 600">Edit</a>{% endif %}
+      </div>
       <dl class="facts">
         <div><dt>Phone</dt><dd><a href="tel:{{ lead.customer.phone_digits }}">{{ lead.customer.phone }}</a></dd></div>
         {% if lead.customer.email %}<div><dt>Email</dt><dd><a href="mailto:{{ lead.customer.email }}">{{ lead.customer.email }}</a></dd></div>{% endif %}

@@ -199,8 +199,18 @@ def lead_detail(request, pk):
             "stage_choices": Stage.choices,
             "tone": STAGE_TONE[lead.stage],
             "follow_up": lead.follow_up_reason(),
+            "estimates": _estimates_for(request.user, lead),
+            "can_see_estimates": can(request.user, Area.ESTIMATES),
+            "can_create_estimate": can(request.user, Area.ESTIMATES, Action.CREATE),
         },
     )
+
+
+def _estimates_for(user, lead):
+    from apps.estimates.models import Estimate
+
+    estimates = Estimate.objects.visible_to(user).filter(lead=lead)
+    return [{"obj": e, "totals": e.totals()} for e in estimates]
 
 
 @require(Area.LEADS, Action.EDIT)
@@ -208,10 +218,17 @@ def lead_edit(request, pk):
     lead = get_lead_for(request.user, pk)
     form = EditLeadForm(request.POST or None, lead=lead)
     if request.method == "POST" and form.is_valid():
-        for field, value in form.cleaned_data.items():
-            setattr(lead, field, value)
-        lead.save()
-        messages.success(request, "Lead updated.")
+        changed = form.changed_labels()
+        with transaction.atomic():
+            form.save()
+            if changed:
+                Activity.objects.create(
+                    lead=lead,
+                    author=request.user,
+                    kind=Activity.Kind.NOTE,
+                    body="Updated " + ", ".join(label.lower() for label in changed) + ".",
+                )
+        messages.success(request, "Changes saved." if changed else "Nothing changed.")
         return redirect("crm:lead", pk=lead.pk)
     return render(
         request,

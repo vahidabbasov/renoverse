@@ -1,0 +1,179 @@
+{% extends "app.html" %}
+{% load crm_tags %}
+{% block title %}{{ estimate.display_number }}{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'crm:lead' estimate.lead.pk %}">{% include "partials/icon.html" with name="arrow-left" size=16 %}{{ estimate.lead.customer.name }}</a>
+
+<section class="tile" style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; align-items: flex-start">
+  <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+      <h1 class="display" style="font-size: 30px">{{ estimate.title }}</h1>
+      <span class="badge {% if estimate.status == 'signed' %}badge--ok{% elif estimate.status == 'sent' %}badge--warn{% elif estimate.status == 'declined' %}badge--danger{% else %}badge--neutral{% endif %}">{{ estimate.get_status_display }}</span>
+    </div>
+    <p class="list-row__sub" style="margin: 0">{{ estimate.display_number }} · {{ estimate.lead.home }} · Created {{ estimate.created_at|date:"M j, Y" }}{% if estimate.created_by %} by {{ estimate.created_by.display_name }}{% endif %}</p>
+    {% if estimate.status == "signed" %}<p style="margin: 0; color: var(--ok)">Signed by {{ estimate.signed_name }} on {{ estimate.signed_at|date:"M j, Y" }}</p>{% endif %}
+  </div>
+  <div class="form-actions">
+    <a class="btn" href="{% url 'estimates:print' estimate.pk %}" target="_blank" rel="noopener">{% include "partials/icon.html" with name="print" %}Customer copy</a>
+    {% if can_change_status %}
+      {% if estimate.status == "draft" %}
+        <form method="post" action="{% url 'estimates:send' estimate.pk %}">{% csrf_token %}
+          <button class="btn btn--primary" type="submit"{% if not can_send %} disabled title="{{ send_blocker }}"{% endif %}>Mark as sent</button>
+        </form>
+      {% elif estimate.status == "sent" %}
+        <form method="post" action="{% url 'estimates:status' estimate.pk %}">{% csrf_token %}<input type="hidden" name="action" value="reopen"><button class="btn" type="submit">Edit again</button></form>
+        <form method="post" action="{% url 'estimates:status' estimate.pk %}">{% csrf_token %}<input type="hidden" name="action" value="decline"><button class="btn btn--quiet" type="submit">Declined</button></form>
+      {% elif estimate.status == "declined" %}
+        <form method="post" action="{% url 'estimates:status' estimate.pk %}">{% csrf_token %}<input type="hidden" name="action" value="reopen"><button class="btn" type="submit">Reopen as draft</button></form>
+      {% endif %}
+    {% endif %}
+  </div>
+</section>
+
+{% if estimate.status == "draft" and not can_send and send_blocker %}
+  <p class="toast toast--error" style="margin: 0">{{ send_blocker }}</p>
+{% endif %}
+
+{% if estimate.status == "sent" and can_change_status %}
+  <form method="post" action="{% url 'estimates:sign' estimate.pk %}" class="tile tile--accent" style="flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px">
+    {% csrf_token %}
+    <span style="flex: 1 1 260px"><strong>Customer signed?</strong> Record who signed and the lead becomes Won.</span>
+    <label class="visually-hidden" for="signed-name">Signed by</label>
+    <input id="signed-name" name="signed_name" value="{{ estimate.lead.customer.name }}" required style="font: inherit; border: 0; border-radius: 12px; padding: 12px 14px; min-height: 44px; background: #F5E6C4; color: var(--on-brass)">
+    <button class="btn btn--dark" type="submit">{% include "partials/icon.html" with name="check" %}Record signature</button>
+  </form>
+{% endif %}
+
+<div class="row" style="align-items: flex-start">
+  <div style="flex: 3 1 520px; display: flex; flex-direction: column; gap: 16px">
+    {% for room in rooms %}
+      <section class="tile" id="room-{{ room.pk }}" aria-labelledby="room-title-{{ room.pk }}">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px">
+          <h2 class="tile__title" id="room-title-{{ room.pk }}" style="margin: 0">{{ room.name }}</h2>
+          <span style="display: flex; align-items: center; gap: 8px">
+            <strong>{{ room.total|money }}</strong>
+            {% if can_edit %}
+              <form method="post" action="{% url 'estimates:room_delete' estimate.pk room.pk %}" onsubmit="return confirm('Remove {{ room.name|escapejs }} and its lines?')">{% csrf_token %}
+                <button class="btn btn--icon btn--quiet" type="submit" aria-label="Remove {{ room.name }}">{% include "partials/icon.html" with name="trash" size=16 %}</button>
+              </form>
+            {% endif %}
+          </span>
+        </div>
+
+        <div class="lines">
+          {% for line in room.lines.all %}
+            <div class="line">
+              <div class="line__desc">
+                <span>{{ line.description }}</span>
+                <span class="list-row__sub">{{ line.get_trade_display }} · {{ line.get_kind_display }}</span>
+              </div>
+              <div class="line__qty">
+                {% if can_edit %}
+                  <form method="post" action="{% url 'estimates:line_update' estimate.pk line.pk %}" class="qty-form">{% csrf_token %}
+                    <label class="visually-hidden" for="qty-{{ line.pk }}">Quantity</label>
+                    <input id="qty-{{ line.pk }}" name="quantity" type="number" step="0.01" min="0.01" value="{{ line.quantity|floatformat:'-2' }}" onchange="this.form.submit()">
+                  </form>
+                {% else %}{{ line.quantity|floatformat:"-2" }}{% endif %}
+                <span class="list-row__sub">{{ line.get_unit_display }}</span>
+              </div>
+              <div class="line__money">
+                <span>{{ line.total|money }}</span>
+                <span class="list-row__sub">{{ line.unit_price|money }} / {{ line.get_unit_display }}</span>
+                {% if show_costs %}<span class="line__cost">cost {{ line.cost_total|money }}</span>{% endif %}
+              </div>
+              {% if can_edit %}
+                <form method="post" action="{% url 'estimates:line_delete' estimate.pk line.pk %}">{% csrf_token %}
+                  <button class="btn btn--icon btn--quiet" type="submit" aria-label="Remove {{ line.description }}">{% include "partials/icon.html" with name="trash" size=16 %}</button>
+                </form>
+              {% endif %}
+            </div>
+          {% empty %}
+            <p class="list-row__sub" style="margin: 8px 0">Nothing in this room yet.</p>
+          {% endfor %}
+        </div>
+
+        {% if can_edit %}
+          <form method="post" action="{% url 'estimates:line_add' estimate.pk room.pk %}" class="add-line">{% csrf_token %}
+            <label class="visually-hidden" for="item-{{ room.pk }}">Price list item</label>
+            <select id="item-{{ room.pk }}" name="price_item" required>
+              <option value="">Add from the price list…</option>
+              {% for trade, items in price_groups %}
+                <optgroup label="{{ trade }}">
+                  {% for item in items %}<option value="{{ item.pk }}">{{ item.name }} — {{ item.unit_price|money }}/{{ item.get_unit_display }}</option>{% endfor %}
+                </optgroup>
+              {% endfor %}
+            </select>
+            <label class="visually-hidden" for="item-qty-{{ room.pk }}">Quantity</label>
+            <input id="item-qty-{{ room.pk }}" name="quantity" type="number" step="0.01" min="0.01" value="1" style="width: 90px">
+            <button class="btn" type="submit">Add</button>
+          </form>
+          <details class="custom-line">
+            <summary>Add a custom line</summary>
+            <form method="post" action="{% url 'estimates:line_add' estimate.pk room.pk %}" class="form-grid" style="margin-top: 12px">{% csrf_token %}
+              <div class="field" style="grid-column: 1 / -1"><label for="desc-{{ room.pk }}">Description</label><input id="desc-{{ room.pk }}" name="description" maxlength="200" required placeholder="Custom niche in shower wall"></div>
+              <div class="field"><label for="kind-{{ room.pk }}">Type</label><select id="kind-{{ room.pk }}" name="kind">{% for v, l in kinds %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+              <div class="field"><label for="trade-{{ room.pk }}">Trade</label><select id="trade-{{ room.pk }}" name="trade">{% for v, l in trades %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+              <div class="field"><label for="unit-{{ room.pk }}">Unit</label><select id="unit-{{ room.pk }}" name="unit">{% for v, l in units %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+              <div class="field"><label for="cqty-{{ room.pk }}">Quantity</label><input id="cqty-{{ room.pk }}" name="quantity" type="number" step="0.01" min="0.01" value="1"></div>
+              <div class="field"><label for="price-{{ room.pk }}">Price per unit ($)</label><input id="price-{{ room.pk }}" name="unit_price" type="number" step="0.01" min="0" required></div>
+              {% if show_costs %}<div class="field"><label for="cost-{{ room.pk }}">Cost per unit ($)</label><input id="cost-{{ room.pk }}" name="unit_cost" type="number" step="0.01" min="0" value="0"></div>{% endif %}
+              <div style="grid-column: 1 / -1"><button class="btn" type="submit">Add custom line</button></div>
+            </form>
+          </details>
+        {% endif %}
+      </section>
+    {% endfor %}
+
+    {% if can_edit %}
+      <form method="post" action="{% url 'estimates:room_add' estimate.pk %}" class="add-line tile">{% csrf_token %}
+        <label class="visually-hidden" for="room-name">New room name</label>
+        <input id="room-name" name="name" placeholder="Add a room, like “Powder room”" maxlength="80" required style="flex: 1">
+        <button class="btn" type="submit">{% include "partials/icon.html" with name="plus" %}Add room</button>
+      </form>
+    {% endif %}
+  </div>
+
+  <aside class="tile totals" id="totals" style="flex: 1 1 300px" aria-label="Totals">
+    <h2 class="tile__title">Totals</h2>
+    <dl class="totals__list">
+      <div><dt>Labor</dt><dd>{{ totals.labor|money }}</dd></div>
+      <div><dt>Materials</dt><dd>{{ totals.materials|money }}</dd></div>
+      {% if totals.discount %}<div><dt>Discount ({{ estimate.discount_percent|floatformat:"-2" }}%)</dt><dd>−{{ totals.discount|money }}</dd></div>{% endif %}
+      <div><dt>Tax ({{ estimate.tax_rate|floatformat:"-2" }}% on materials)</dt><dd>{{ totals.tax|money }}</dd></div>
+      <div class="totals__grand"><dt>Total</dt><dd>{{ totals.total|money }}</dd></div>
+    </dl>
+
+    {% if show_costs %}
+      <dl class="totals__list totals__private">
+        <div><dt>Cost</dt><dd>{{ totals.cost|money }}</dd></div>
+        <div><dt>Gross profit</dt><dd>{{ totals.profit|money }}</dd></div>
+        <div><dt>Margin</dt><dd>{% if totals.margin_percent is not None %}{{ totals.margin_percent }}%{% else %}—{% endif %}</dd></div>
+        <div><dt>Multiplier</dt><dd>{% if totals.multiplier %}{{ totals.multiplier }}×{% else %}—{% endif %}</dd></div>
+      </dl>
+      <p class="field__help" style="margin: 8px 0 0">Only roles that can see costs see this box. It never appears on the customer copy.</p>
+    {% endif %}
+
+    {% if estimate.needs_discount_approval %}
+      <div class="alert" style="margin-top: 14px">
+        <strong>Discount waiting for approval.</strong> {{ estimate.discount_percent|floatformat:"-2" }}% is above what {{ estimate.created_by.display_name }} can give alone.
+        {% if estimate.discount_note %}<br>Reason: {{ estimate.discount_note }}{% endif %}
+        {% if can_approve_discount %}
+          <form method="post" action="{% url 'estimates:discount_approve' estimate.pk %}" style="margin-top: 10px">{% csrf_token %}
+            <button class="btn btn--primary" type="submit">Approve discount</button>
+          </form>
+        {% endif %}
+      </div>
+    {% elif estimate.discount_approved_by %}
+      <p class="field__help" style="margin-top: 10px">Discount approved by {{ estimate.discount_approved_by.display_name }}.</p>
+    {% endif %}
+
+    {% if can_edit %}
+      <form method="post" action="{% url 'estimates:discount_set' estimate.pk %}" style="display: flex; flex-direction: column; gap: 10px; margin-top: 16px">{% csrf_token %}
+        <div class="field"><label for="disc">Discount (%)</label><input id="disc" name="discount_percent" type="number" step="0.5" min="0" max="100" value="{{ estimate.discount_percent|floatformat:'-2' }}"><span class="field__help">You can give up to {{ my_limit|floatformat:"-2" }}% without approval.</span></div>
+        <div class="field"><label for="disc-note">Reason <span class="field__help">(optional)</span></label><input id="disc-note" name="discount_note" maxlength="200" value="{{ estimate.discount_note }}" placeholder="Repeat customer"></div>
+        <button class="btn" type="submit">Save discount</button>
+      </form>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

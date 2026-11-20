@@ -1,0 +1,57 @@
+{% extends "app.html" %}
+{% load crm_tags %}
+{% block title %}{% if item %}{{ item.name }}{% else %}New price item{% endif %}{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'estimates:price_list' %}">{% include "partials/icon.html" with name="arrow-left" size=16 %}Price list</a>
+<div class="page-head">
+  <div>
+    <p class="eyebrow">{% if can_edit %}Changes apply right away{% else %}The CEO approves this before it applies{% endif %}</p>
+    <h1 class="page-title">{% if item %}{% if can_edit %}Edit{% else %}Suggest a change to{% endif %} “{{ item.name }}”{% else %}{% if can_edit %}New price item{% else %}Suggest a new item{% endif %}{% endif %}</h1>
+  </div>
+</div>
+
+<div class="row" style="align-items: flex-start">
+  <form method="post" novalidate style="flex: 3 1 480px; display: flex; flex-direction: column; gap: 16px">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<p class="alert" role="alert">{{ form.non_field_errors|join:" " }}</p>{% elif form.errors %}<p class="alert" role="alert">Some fields need another look.</p>{% endif %}
+    <section class="tile form-section">
+      <div class="form-grid">
+        <div style="grid-column: 1 / -1">{% include "crm/_field.html" with field=form.name %}</div>
+        {% include "crm/_field.html" with field=form.trade %}
+        {% include "crm/_field.html" with field=form.kind %}
+        {% include "crm/_field.html" with field=form.unit %}
+        <div style="grid-column: 1 / -1">{% include "crm/_field.html" with field=form.description %}</div>
+        {% if show_costs %}{% include "crm/_field.html" with field=form.unit_cost %}{% endif %}
+        {% include "crm/_field.html" with field=form.unit_price %}
+      </div>
+      <label style="display: inline-flex; align-items: center; gap: 10px; font-weight: 600">{{ form.is_active }} {{ form.is_active.label }}</label>
+      <span class="field__help">Turn this off to archive an item. Old estimates keep it; new ones can't add it.</span>
+    </section>
+    <section class="tile form-section">
+      {% include "crm/_field.html" with field=form.reason %}
+      <span class="field__help">It's saved in the price history{% if not can_edit %} and shown to the CEO{% endif %}.</span>
+    </section>
+    <div class="form-actions">
+      <button class="btn btn--primary" type="submit">{% if can_edit %}Save{% else %}Send for approval{% endif %}</button>
+      <a class="btn" href="{% url 'estimates:price_list' %}">Cancel</a>
+    </div>
+  </form>
+
+  {% if item %}
+    <aside class="tile" style="flex: 1 1 280px" aria-labelledby="hist-title">
+      <h2 class="tile__title" id="hist-title">Price history</h2>
+      {% for c in history %}
+        <div class="list-row" style="align-items: flex-start">
+          <span style="min-width: 0">
+            <strong>{{ c.unit_price|money }}</strong>{% if show_costs %} <span class="list-row__sub">cost {{ c.unit_cost|money }}</span>{% endif %}<br>
+            <span class="list-row__sub">“{{ c.reason }}” · {{ c.requested_by.display_name }} · {{ c.requested_at|date:"M j, Y" }}</span>
+          </span>
+          <span class="badge {% if c.status == 'approved' %}badge--ok{% elif c.status == 'rejected' %}badge--danger{% else %}badge--warn{% endif %}">{{ c.get_status_display }}</span>
+        </div>
+      {% empty %}
+        <p class="list-row__sub" style="margin: 0">No changes yet. The current price came from setup.</p>
+      {% endfor %}
+    </aside>
+  {% endif %}
+</div>
+{% endblock %}
