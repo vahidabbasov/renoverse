@@ -55,6 +55,12 @@ Checks before pushing: `ruff check . && ruff format --check . && pytest`.
   photo tab shows "coming soon" online (`PHOTO_UPLOADS_ENABLED`).
 - **Email:** the portal sends no email yet. Render's free plan blocks SMTP; use an HTTP
   email API (Resend or Brevo free tier) when password-reset or notifications are added.
+- **Showcase mode (on now):** `DEMO_MODE=true` + `DEMO_PASSWORD` in `render.yaml`. The
+  sign-in page lists one public demo login per role (`apps/accounts/demo.py`); demo users
+  (`is_demo`) get no admin area, can't change passwords or manage the Team page, and only
+  see other demo users. On each start `demo_reset --if-stale` wipes ALL customers, leads,
+  estimates, price list and projects and rebuilds the sample data when older than 24 hours.
+  Real accounts and stores are kept. Turn DEMO_MODE off before real customers go in.
 - **Free plan limits:** sleeps after 15 minutes idle (first visit ~1 minute); fine for
   trying it out, upgrade to Starter when staff rely on it daily.
 - **Live address:** https://renoverse.onrender.com (Render service `renoverse`, Neon

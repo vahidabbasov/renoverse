@@ -10,20 +10,46 @@ from django.urls import reverse_lazy
 from django.views.decorators.http import require_http_methods, require_POST
 
 from .decorators import require
+from .demo import demo_enabled, demo_logins
 from .forms import NewPersonForm, PersonForm, ResetPasswordForm
 from .models import Role
 from .permissions import Action, Area, can
 from .team import can_manage, manageable_stores, visible_people
+
+DEMO_LOCKED = "That's turned off for demo logins, so the demo stays the same for everyone."
 
 
 class RenoverseLoginView(LoginView):
     template_name = "accounts/login.html"
     redirect_authenticated_user = True
 
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        if demo_enabled():
+            context["demo_logins"] = demo_logins()
+            context["demo_password"] = settings.DEMO_PASSWORD
+        return context
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        if form.get_user().is_demo:
+            messages.info(
+                self.request,
+                "You're signed in with a demo login. Click around freely: the sample "
+                "data resets every day.",
+            )
+        return response
+
 
 class RenoversePasswordChangeView(PasswordChangeView):
     template_name = "accounts/password_change.html"
     success_url = reverse_lazy("core:home")
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and request.user.is_demo:
+            messages.info(request, DEMO_LOCKED)
+            return redirect("core:home")
+        return super().dispatch(request, *args, **kwargs)
 
     def form_valid(self, form):
         response = super().form_valid(form)
@@ -104,6 +130,9 @@ def team_list(request):
 
 @require(Area.USERS, Action.CREATE)
 def person_new(request):
+    if request.user.is_demo:
+        messages.info(request, DEMO_LOCKED)
+        return redirect("accounts:team")
     form = NewPersonForm(request.POST or None, actor=request.user)
     if request.method == "POST" and form.is_valid():
         person = form.save()
@@ -122,6 +151,9 @@ def person_edit(request, pk):
     if not (can_manage(request.user, person) or person == request.user):
         raise PermissionDenied
     form = PersonForm(request.POST or None, instance=person, actor=request.user)
+    if request.method == "POST" and request.user.is_demo:
+        messages.info(request, DEMO_LOCKED)
+        return redirect("accounts:team")
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, f"Saved changes for {person.display_name}.")

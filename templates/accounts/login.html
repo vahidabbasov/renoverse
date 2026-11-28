@@ -28,6 +28,38 @@
       <button class="btn btn--primary btn--block" type="submit">Sign in</button>
     </form>
 
+    {% if demo_logins %}
+      <section class="demo-logins" aria-labelledby="demo-title">
+        <h2 id="demo-title" class="demo-logins__title">Trying the demo?</h2>
+        <p class="demo-logins__hint">
+          Pick a role to fill in the sign-in form. Every demo login uses the password
+          <code class="demo-logins__code">{{ demo_password }}</code>.
+          Sample data resets every day.
+        </p>
+        <div class="demo-logins__grid">
+          {% for person in demo_logins %}
+            <button type="button" class="demo-logins__pick" data-username="{{ person.username }}">
+              <span class="demo-logins__role">{{ person.role_label }}</span>
+              <span class="demo-logins__user">{{ person.username }}</span>
+            </button>
+          {% endfor %}
+        </div>
+      </section>
+      {{ demo_password|json_script:"demo-password" }}
+      <script>
+        (function () {
+          var password = JSON.parse(document.getElementById("demo-password").textContent);
+          document.querySelectorAll(".demo-logins__pick").forEach(function (button) {
+            button.addEventListener("click", function () {
+              document.getElementById("id_username").value = button.dataset.username;
+              document.getElementById("id_password").value = password;
+              document.querySelector(".auth__card button[type=submit]").focus();
+            });
+          });
+        })();
+      </script>
+    {% endif %}
+
     {% if debug_tools %}
       <a class="btn btn--quiet btn--block" href="{% url 'accounts:dev_login_as' %}">Sign in as a demo role (dev only)</a>
     {% endif %}

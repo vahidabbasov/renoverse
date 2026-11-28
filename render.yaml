@@ -16,6 +16,7 @@ services:
     startCommand: >-
       python manage.py migrate --noinput &&
       python manage.py bootstrap &&
+      python manage.py demo_reset --if-stale &&
       gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 60
       --access-logfile -
     healthCheckPath: /healthz
@@ -28,6 +29,13 @@ services:
         generateValue: true
       - key: REQUIRE_DATABASE_URL
         value: "true"
+      # Showcase mode: demo logins on the sign-in page; sample data rebuilt daily.
+      # The demo password is public on purpose (it's printed on the sign-in page).
+      # Set DEMO_MODE to "false" once real customers go in.
+      - key: DEMO_MODE
+        value: "true"
+      - key: DEMO_PASSWORD
+        value: "renoverse"
       - key: DATABASE_URL
         sync: false
       - key: ADMIN_USERNAME

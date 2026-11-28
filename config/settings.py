@@ -175,6 +175,12 @@ STORAGES = {
 # Without it, uploads would be wiped on Render's next restart, so they show "coming soon".
 PHOTO_UPLOADS_ENABLED = DEBUG or bool(PHOTO_BUCKET)
 
+# Showcase mode: public demo logins (one per role) listed on the sign-in page, and the
+# sample data is rebuilt when it is older than DEMO_RESET_HOURS. Off unless both are set.
+DEMO_MODE = env_bool("DEMO_MODE")
+DEMO_PASSWORD = os.environ.get("DEMO_PASSWORD", "")
+DEMO_RESET_HOURS = int(os.environ.get("DEMO_RESET_HOURS", "24"))
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 LOGGING = {

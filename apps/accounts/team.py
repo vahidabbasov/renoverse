@@ -40,6 +40,8 @@ def assignable_roles(user) -> list[tuple[str, str]]:
 def visible_people(user):
     scope = scope_for(user, Area.USERS)
     people = User.objects.prefetch_related("stores")
+    if user.is_demo:  # demo logins only ever see the other demo logins
+        people = people.filter(is_demo=True)
     if scope == Scope.ALL:
         return people
     if scope == Scope.STORE:
@@ -49,7 +51,7 @@ def visible_people(user):
 
 def can_manage(actor, person) -> bool:
     """May `actor` edit `person`'s details, role, stores and status?"""
-    if not can(actor, Area.USERS, Action.EDIT):
+    if actor.is_demo or not can(actor, Area.USERS, Action.EDIT):
         return False
     if scope_for(actor, Area.USERS) == Scope.ALL:
         return True

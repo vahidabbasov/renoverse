@@ -47,6 +47,10 @@ class User(AbstractUser):
     must_change_password = models.BooleanField(
         default=False, help_text="Set when someone else chose the password (new or reset)."
     )
+    is_demo = models.BooleanField(
+        default=False,
+        help_text="Public demo login for the showcase site. Recreated by the daily demo reset.",
+    )
 
     class Meta:
         ordering = ["first_name", "last_name"]
