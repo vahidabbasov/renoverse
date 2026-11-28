@@ -40,6 +40,24 @@
   </section>
 </div>
 
+{% if new_messages %}
+  <section class="tile" aria-labelledby="msg-home-title">
+    <h2 class="tile__title" id="msg-home-title">New messages</h2>
+    {% for row in new_messages %}
+      <a class="list-row list-row--link" href="{% url 'projects:detail' row.project.pk %}?tab=messages">
+        <span style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+          <strong>{{ row.project.lead.customer.name }}</strong>
+          {% if row.latest %}<span class="list-row__sub" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ row.latest.author.display_name|default:"Someone" }}: {{ row.latest.body|truncatechars:90 }}</span>{% endif %}
+        </span>
+        <span style="display: flex; gap: 6px; flex-shrink: 0">
+          {% if row.mentions %}<span class="badge badge--warn">You're tagged</span>{% endif %}
+          <span class="badge badge--brass">{{ row.count }} new</span>
+        </span>
+      </a>
+    {% endfor %}
+  </section>
+{% endif %}
+
 {% if today_entries %}
   <section class="tile" aria-labelledby="today-cal-title">
     <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px">

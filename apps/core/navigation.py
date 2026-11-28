@@ -182,6 +182,7 @@ class NavItem:
     url: str
     icon: str
     active: bool
+    badge: int = 0
 
 
 def nav_for(user, current_path: str) -> list[NavItem]:
@@ -190,5 +191,12 @@ def nav_for(user, current_path: str) -> list[NavItem]:
     for module in MODULES:
         if can(user, module.area):
             url = module.url
-            items.append(NavItem(module.title, url, module.icon, current_path.startswith(url)))
+            badge = 0
+            if module.slug == "projects":
+                from apps.projects.messages import unread_total
+
+                badge = unread_total(user)
+            items.append(
+                NavItem(module.title, url, module.icon, current_path.startswith(url), badge)
+            )
     return items

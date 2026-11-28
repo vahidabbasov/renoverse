@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import changes, views
+from . import changes, messages, views
 
 app_name = "projects"
 
@@ -17,6 +17,8 @@ urlpatterns = [
     path("<int:pk>/photos/", views.photo_add, name="photo_add"),
     path("<int:pk>/punch/", views.punch_add, name="punch_add"),
     path("<int:pk>/punch/<int:item_pk>/", views.punch_toggle, name="punch_toggle"),
+    path("<int:pk>/messages/", messages.message_add, name="message_add"),
+    path("<int:pk>/messages/feed/", messages.message_feed, name="message_feed"),
     path("<int:pk>/changes/", changes.change_new, name="change_new"),
     path("<int:pk>/changes/<int:co_pk>/", changes.change_detail, name="change_detail"),
     path("<int:pk>/changes/<int:co_pk>/edit/", changes.change_edit, name="change_edit"),

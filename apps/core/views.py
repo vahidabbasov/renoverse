@@ -88,6 +88,7 @@ def home(request):
             "ready": ready,
             **work_summary(user, now.date()),
             "today_entries": today_on_calendar(user, now.date()),
+            "new_messages": new_messages(user),
         },
     )
 
@@ -139,6 +140,23 @@ def work_summary(user, today) -> dict:
             "url": task.project.pk,
         }
     return {"jobs": jobs, "my_tasks": overdue + week, "focus": focus, "today_date": today}
+
+
+def new_messages(user) -> list[dict]:
+    """Jobs with messages this person hasn't read, mentions first."""
+    from apps.projects.messages import unread_by_project
+    from apps.projects.models import Project
+
+    unread = unread_by_project(user)
+    if not unread:
+        return []
+    projects = Project.objects.filter(pk__in=unread).select_related("lead__customer")
+    rows = []
+    for project in projects:
+        latest = project.messages.select_related("author").order_by("-pk").first()
+        rows.append({"project": project, "latest": latest, **unread[project.pk]})
+    rows.sort(key=lambda r: (-r["mentions"], -(r["latest"].pk if r["latest"] else 0)))
+    return rows[:5]
 
 
 def today_on_calendar(user, today) -> list:

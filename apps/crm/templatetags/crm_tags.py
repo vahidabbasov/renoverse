@@ -28,3 +28,17 @@ def money_short(value) -> str:
     if amount >= 1_000:
         return f"${amount / 1_000:.1f}K".replace(".0K", "K")
     return f"${amount:,.0f}"
+
+
+@register.filter
+def mentions(text) -> str:
+    """Escape a message and highlight @names in it."""
+    import re
+
+    from django.utils.html import escape
+    from django.utils.safestring import mark_safe
+
+    safe = escape(text)
+    return mark_safe(
+        re.sub(r"(?<![\w@])@([A-Za-z][\w.-]{1,40})", r'<span class="mention">@\1</span>', safe)
+    )

@@ -8,7 +8,7 @@ from django.utils import timezone
 from apps.accounts.models import User
 from apps.estimates.models import Estimate, Trade
 
-from .models import ChangeOrder, ChangeOrderLine, Project, Stage, Task, Update
+from .models import ChangeOrder, ChangeOrderLine, Message, Project, Stage, Task, Update
 
 
 def create_demo_projects(stdout=None) -> int:
@@ -68,6 +68,7 @@ def create_demo_projects(stdout=None) -> int:
         Update.objects.create(project=project, author=author, kind=Update.Kind.LOG, body=body,
                               created_at=now - timedelta(days=days_ago))  # fmt: skip
     create_demo_change_orders(project, users)
+    create_demo_messages(project, users)
     if stdout:
         stdout.write("Created 1 demo project with 3 change orders.")
     return 1
@@ -112,3 +113,37 @@ def create_demo_change_orders(project, users):
     )  # fmt: skip
     _line(credit, "material", Trade.FRAMING, "Pantry door slab and hardware (removed)", "each",
           1, "0", "-420")  # fmt: skip
+
+
+# hours ago, author username, text
+DEMO_MESSAGES = [
+    (50, "sam", "Morning all. Demo is done; dumpster swap is booked for Thursday."),
+    (49, "brightline", "Found knob-and-tube in the soffit. We'll replace it during rough-in, "
+                       "no change to the price. @sam fyi"),
+    (47, "sam", "Thanks. @jamie the old sink base had water damage underneath — I'm writing up "
+                "a change order for the subfloor."),
+    (46, "jamie", "Got it. Ellen asked about under-cabinet lights too, I'll add that "
+                  "as its own CO."),
+    (30, "nora", "Approved the lighting CO. @sam please get the subfloor one to me today."),
+    (20, "jordan", "Cabinets confirmed for delivery on the 7th, morning window. Who's on site?"),
+    (19, "sam", "I'll be there. @jordan side door please — the customer works from home."),
+    (3, "brightline", "GFCI line is in. Starting recessed lights tomorrow, about 2 days."),
+    (1, "nora", "@sam rough-in inspection is Monday — can you confirm the inspector's time?"),
+]  # fmt: skip
+
+
+def create_demo_messages(project, users):
+    from .messages import find_mentions, people_on
+
+    people = people_on(project)
+    now = timezone.now()
+    for hours, username, body in DEMO_MESSAGES:
+        author = users.get(username)
+        if author is None:
+            continue
+        message = Message.objects.create(
+            project=project, author=author, body=body, created_at=now - timedelta(hours=hours)
+        )
+        mentioned = [p for p in find_mentions(body, people) if p != author]
+        if mentioned:
+            message.mentions.set(mentioned)

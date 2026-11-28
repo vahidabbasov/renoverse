@@ -514,3 +514,39 @@ class ChangeOrderLine(models.Model):
             description=item.name, unit=item.unit, quantity=quantity,
             unit_cost=item.unit_cost, unit_price=item.unit_price,
         )  # fmt: skip
+
+
+class Message(models.Model):
+    """The job's conversation: PM, designer, crews and managers in one thread."""
+
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="messages")
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    body = models.TextField(max_length=4000)
+    mentions = models.ManyToManyField(
+        settings.AUTH_USER_MODEL, blank=True, related_name="mentioned_in"
+    )
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def __str__(self) -> str:
+        return f"{self.author} on {self.project}: {self.body[:40]}"
+
+
+class MessageRead(models.Model):
+    """When someone last opened a job's messages, for unread counts."""
+
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="+")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    read_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["project", "user"], name="one_read_marker_per_person")
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user} read {self.project} at {self.read_at:%Y-%m-%d %H:%M}"

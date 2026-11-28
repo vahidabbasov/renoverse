@@ -1,0 +1,10 @@
+{% load crm_tags %}{% for m in thread %}
+  {% if m.pk == first_new %}<div class="msg-new" id="new-messages"><span>New</span></div>{% endif %}
+  <article class="msg{% if m.author_id == my_id %} msg--mine{% endif %}{% for p in m.mentions.all %}{% if p.pk == my_id %} msg--me{% endif %}{% endfor %}" data-id="{{ m.pk }}">
+    <span class="msg__avatar" aria-hidden="true">{{ m.author.initials|default:"?" }}</span>
+    <div class="msg__bubble">
+      <header class="msg__meta"><strong>{% if m.author_id == my_id %}You{% else %}{{ m.author.display_name|default:"Former teammate" }}{% endif %}</strong>{% if m.author and m.author_id != my_id %} · {{ m.author.role_label }}{% endif %} · <time datetime="{{ m.created_at|date:'c' }}">{{ m.created_at|date:"M j, g:i A" }}</time></header>
+      <p class="msg__body">{{ m.body|mentions|linebreaksbr }}</p>
+    </div>
+  </article>
+{% endfor %}

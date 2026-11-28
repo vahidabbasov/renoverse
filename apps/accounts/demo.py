@@ -42,7 +42,7 @@ def needs_reset(now=None) -> bool:
     deleted it, or a new feature added sample records the current data doesn't have)."""
     from apps.crm.models import Lead
     from apps.estimates.models import Estimate
-    from apps.projects.models import ChangeOrder, Project
+    from apps.projects.models import ChangeOrder, Message, Project
     from apps.schedule.models import Appointment
 
     now = now or timezone.now()
@@ -51,7 +51,8 @@ def needs_reset(now=None) -> bool:
     if oldest is None or oldest.date_joined < now - limit:
         return True
     return not all(
-        model.objects.exists() for model in (Lead, Estimate, Project, ChangeOrder, Appointment)
+        model.objects.exists()
+        for model in (Lead, Estimate, Project, ChangeOrder, Appointment, Message)
     )
 
 

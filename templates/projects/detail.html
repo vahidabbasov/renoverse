@@ -44,7 +44,7 @@
   {% for key, label in tabs %}
     <a class="tabs__tab{% if key == tab %} is-active{% endif %}" href="?tab={{ key }}"{% if key == tab %} aria-current="page"{% endif %}>
       {{ label }}
-      {% if key == "scope" %}<span class="tabs__count">{{ lines_done }}/{{ lines_total }}</span>{% elif key == "photos" %}<span class="tabs__count">{{ photos|length }}</span>{% elif key == "changes" and open_changes %}<span class="tabs__count">{{ open_changes }}</span>{% elif key == "punch" and project.open_punch_count %}<span class="tabs__count">{{ project.open_punch_count }}</span>{% endif %}
+      {% if key == "scope" %}<span class="tabs__count">{{ lines_done }}/{{ lines_total }}</span>{% elif key == "photos" %}<span class="tabs__count">{{ photos|length }}</span>{% elif key == "messages" and unread_messages %}<span class="tabs__count tabs__count--new">{{ unread_messages }}</span>{% elif key == "changes" and open_changes %}<span class="tabs__count">{{ open_changes }}</span>{% elif key == "punch" and project.open_punch_count %}<span class="tabs__count">{{ project.open_punch_count }}</span>{% endif %}
     </a>
   {% endfor %}
 </nav>
@@ -179,6 +179,65 @@
   <section class="tile" aria-label="Schedule">
     {% for task in tasks %}{% include "projects/_task.html" %}{% empty %}<p class="list-row__sub" style="margin: 0">Nothing scheduled yet.</p>{% endfor %}
   </section>
+
+{% elif tab == "messages" %}
+  <section class="tile msg-thread" aria-labelledby="msg-title">
+    <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap">
+      <h2 class="tile__title" id="msg-title" style="margin: 0">Job messages</h2>
+      <span class="list-row__sub">Everyone on this job sees these. Accounting and sales don't.</span>
+    </div>
+    <div class="msg-list" id="msg-list" data-feed="{% url 'projects:message_feed' project.pk %}" data-last="{{ last_id }}" aria-live="polite">
+      {% include "projects/_messages.html" %}
+      {% if not thread %}<p class="list-row__sub msg-empty" style="margin: 0">No messages yet. Start the conversation — @mention someone to get their attention.</p>{% endif %}
+    </div>
+    <form method="post" action="{% url 'projects:message_add' project.pk %}" class="msg-form" id="latest">{% csrf_token %}
+      <label class="visually-hidden" for="msg-body">Message</label>
+      <textarea id="msg-body" name="body" rows="2" maxlength="4000" required placeholder="Write to the team… use @{{ people.0.username|default:'name' }} to tag someone"></textarea>
+      <button class="btn btn--primary" type="submit">Send</button>
+    </form>
+    {% if people %}
+      <p class="field__help msg-people">Tag:
+        {% for p in people %}{% if p.pk != my_id %}<button type="button" class="msg-tag" data-handle="{{ p.username }}" title="{{ p.role_label }}">@{{ p.username }}</button>{% endif %}{% endfor %}
+      </p>
+    {% endif %}
+  </section>
+  <script>
+    (function () {
+      var list = document.getElementById("msg-list");
+      var box = document.getElementById("msg-body");
+      var last = parseInt(list.dataset.last, 10) || 0;
+      var target = document.getElementById("new-messages") || list.lastElementChild;
+      if (target) list.scrollTop = target.offsetTop - list.offsetTop - 12;
+      document.querySelectorAll(".msg-tag").forEach(function (button) {
+        button.addEventListener("click", function () {
+          var text = box.value;
+          box.value = text + (text && !/\s$/.test(text) ? " " : "") + "@" + button.dataset.handle + " ";
+          box.focus();
+        });
+      });
+      box.addEventListener("keydown", function (event) {
+        if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) box.form.submit();
+      });
+      function refresh() {
+        if (document.hidden) return;
+        fetch(list.dataset.feed + "?after=" + last, { headers: { "X-Requested-With": "fetch" } })
+          .then(function (r) { return r.ok ? r.text() : ""; })
+          .then(function (html) {
+            if (!html.trim()) return;
+            var empty = list.querySelector(".msg-empty");
+            if (empty) empty.remove();
+            var nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
+            list.insertAdjacentHTML("beforeend", html);
+            var items = list.querySelectorAll(".msg[data-id]");
+            last = parseInt(items[items.length - 1].dataset.id, 10) || last;
+            if (nearBottom) list.scrollTop = list.scrollHeight;
+          })
+          .catch(function () {});
+      }
+      setInterval(refresh, 30000);
+      document.addEventListener("visibilitychange", refresh);
+    })();
+  </script>
 
 {% elif tab == "changes" %}
   {% if can_request_change %}

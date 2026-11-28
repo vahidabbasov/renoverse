@@ -23,7 +23,10 @@
             <strong class="project-card__name">{{ p.lead.customer.name }}</strong>
             <span class="list-row__sub">{{ p.lead.project_types_display }} · {{ p.lead.home.city }}</span>
           </span>
-          <span class="badge badge--{{ c.tone }}">{{ c.health }}</span>
+          <span style="display: flex; gap: 6px; align-items: center; flex-shrink: 0">
+            {% if c.unread %}<span class="badge badge--brass" title="Unread messages">{{ c.unread }} new</span>{% endif %}
+            <span class="badge badge--{{ c.tone }}">{{ c.health }}</span>
+          </span>
         </span>
         <span style="display: flex; flex-direction: column; gap: 6px">
           <span style="display: flex; justify-content: space-between; font-size: 13px"><span style="font-weight: 600">{{ p.get_stage_display }}</span><span class="list-row__sub">{{ c.progress }}% of scope done</span></span>

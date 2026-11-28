@@ -29,6 +29,7 @@ from .models import (
 
 TABS = [
     ("summary", "Summary"),
+    ("messages", "Messages"),
     ("scope", "Scope"),
     ("schedule", "Schedule"),
     ("changes", "Changes"),
@@ -72,6 +73,9 @@ def project_list(request):
     if request.GET.get("mine") == "1":
         projects = projects.filter(project_manager=user)
     today = timezone.localdate()
+    from .messages import unread_by_project
+
+    unread = unread_by_project(user)
     cards = []
     for project in projects:
         label, tone = project.health(today)
@@ -81,7 +85,8 @@ def project_list(request):
         )
         cards.append(
             {"project": project, "progress": project.progress(), "health": label,
-             "tone": tone, "next_task": next_task}
+             "tone": tone, "next_task": next_task,
+             "unread": unread.get(project.pk, {}).get("count", 0)}
         )  # fmt: skip
     return render(
         request,
@@ -118,7 +123,13 @@ def project_detail(request, pk):
     user = request.user
     project = get_project_for(user, pk)
     see_changes = access.can_view_changes(user)
-    tabs = [t for t in TABS if t[0] != "changes" or see_changes]
+    from .messages import can_message, thread_context, unread_by_project
+
+    chat = can_message(user)
+    hidden = {"changes"} if not see_changes else set()
+    if not chat:
+        hidden.add("messages")
+    tabs = [t for t in TABS if t[0] not in hidden]
     tab = request.GET.get("tab", "summary")
     if tab not in dict(tabs):
         tab = "summary"
@@ -164,6 +175,7 @@ def project_detail(request, pk):
     folder_counts = {f: 0 for f, _ in Photo.Folder.choices}
     for photo in photos:
         folder_counts[photo.folder] += 1
+    unread = unread_by_project(user).get(project.pk, {}) if chat else {}
     return render(
         request,
         "projects/detail.html",
@@ -171,6 +183,8 @@ def project_detail(request, pk):
             "project": project,
             "tab": tab,
             "tabs": tabs,
+            "unread_messages": unread.get("count", 0) if tab != "messages" else 0,
+            **(thread_context(user, project) if tab == "messages" else {}),
             "change_orders": [(order, order.totals()) for order in change_orders],
             "open_changes": sum(1 for order in change_orders if order.is_open),
             "changes_total": project.signed_changes_total() if see_changes else None,
