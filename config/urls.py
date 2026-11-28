@@ -1,3 +1,5 @@
+from django.conf import settings
+from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 
@@ -11,5 +13,10 @@ urlpatterns = [
     path("accounts/", include("apps.accounts.urls")),
     path("leads/", include("apps.crm.urls")),
     path("estimates/", include("apps.estimates.urls")),
+    path("projects/", include("apps.projects.urls")),
     path("", include("apps.core.urls")),
 ]
+
+if settings.DEBUG:
+    # Photos are served by the dev server only; production uses cloud storage.
+    urlpatterns = static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT) + urlpatterns

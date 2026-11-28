@@ -62,6 +62,7 @@ MODULES: list[Module] = [
         Area.PROJECTS,
         3,
         "Every job in one place: schedule, scope, materials, money, photos and messages.",
+        url_name="projects:list",
     ),
     Module(
         "calendar",
@@ -151,8 +152,8 @@ ROLE_SHELL: dict[str, RoleShell] = {
         "Your consultations and designs that are due.",
     ),
     Role.PROJECT_MANAGER: RoleShell(
-        "Quick add",
-        "Photo, note, lead or task",
+        "Add photos",
+        "To your current job",
         "Live jobs",
         "Your active jobs with progress and health.",
     ),

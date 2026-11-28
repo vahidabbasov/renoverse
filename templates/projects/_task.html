@@ -1,0 +1,21 @@
+<div class="task-row{% if task.status == 'done' %} is-done{% endif %}">
+  <span class="task-row__date">{{ task.starts_on|date:"D j" }}{% if task.ends_on != task.starts_on %}<br><span class="list-row__sub">→ {{ task.ends_on|date:"M j" }}</span>{% endif %}</span>
+  <span class="task-row__body">
+    <span>{{ task.title }}</span>
+    <span class="list-row__sub">{{ task.get_kind_display }}{% if task.trade %} · {{ task.get_trade_display }}{% endif %} · {{ task.assigned_to.display_name|default:"not assigned" }}</span>
+  </span>
+  {% if task.is_overdue %}<span class="badge badge--danger">Overdue</span>{% endif %}
+  {% if can_manage or task.assigned_to_id == my_id %}
+    <form method="post" action="{% url 'projects:task_status' project.pk task.pk %}">{% csrf_token %}
+      <input type="hidden" name="tab" value="{{ tab }}">
+      <label class="visually-hidden" for="ts-{{ task.pk }}">Status</label>
+      <select id="ts-{{ task.pk }}" name="status" onchange="this.form.submit()" class="status-select status-select--{{ task.status }}">
+        <option value="todo"{% if task.status == "todo" %} selected{% endif %}>To do</option>
+        <option value="doing"{% if task.status == "doing" %} selected{% endif %}>In progress</option>
+        <option value="done"{% if task.status == "done" %} selected{% endif %}>Done</option>
+      </select>
+    </form>
+  {% else %}
+    <span class="badge badge--neutral">{{ task.get_status_display }}</span>
+  {% endif %}
+</div>

@@ -1,0 +1,229 @@
+{% extends "app.html" %}
+{% load crm_tags %}
+{% block title %}{{ project.lead.customer.name }}{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'projects:list' %}">{% include "partials/icon.html" with name="arrow-left" size=16 %}Projects</a>
+
+<section class="tile" style="display: flex; flex-direction: column; gap: 18px">
+  <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; align-items: flex-start">
+    <div style="display: flex; flex-direction: column; gap: 8px; min-width: 0">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+        <h1 class="display" style="font-size: 32px">{{ project.lead.customer.name }}</h1>
+        <span class="badge badge--{{ tone }}">{{ health }}</span>
+      </div>
+      <span class="tags">{% for label in project.lead.project_type_labels %}<span class="tag">{{ label }}</span>{% endfor %}</span>
+      <p class="list-row__sub" style="margin: 0">
+        {{ project.lead.home }} ·
+        PM {{ project.project_manager.display_name|default:"not assigned" }}
+        {% if project.designer %} · Designer {{ project.designer.display_name }}{% endif %}
+        {% if show_values %} · Contract {{ project.contract_value|money }}{% endif %}
+        {% if project.start_date %} · {{ project.start_date|date:"M j" }}{% if project.target_end_date %} → {{ project.target_end_date|date:"M j" }}{% endif %}{% endif %}
+      </p>
+      {% if project.access_notes %}<p class="access-note">{% include "partials/icon.html" with name="pin" size=16 %}{{ project.access_notes }}</p>{% endif %}
+    </div>
+    {% if can_manage %}
+      <form method="post" action="{% url 'projects:update' project.pk %}" class="filters">
+        {% csrf_token %}
+        <label class="select-pill">
+          <span class="select-pill__label">Stage</span>
+          <select name="stage" onchange="this.form.submit()">
+            {% for value, label in stage_choices %}<option value="{{ value }}"{% if value == project.stage %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+          {% include "partials/icon.html" with name="chevron" size=16 %}
+        </label>
+        <noscript><button class="btn" type="submit">Move</button></noscript>
+      </form>
+    {% endif %}
+  </div>
+  <ol class="stepper" aria-label="Project stages">
+    {% for s in stages %}<li class="{% if s.current %}is-current{% elif s.done %}is-done{% endif %}"{% if s.current %} aria-current="step"{% endif %}><span class="stepper__bar"></span>{{ s.label }}</li>{% endfor %}
+  </ol>
+</section>
+
+<nav class="tabs" aria-label="Project sections">
+  {% for key, label in tabs %}
+    <a class="tabs__tab{% if key == tab %} is-active{% endif %}" href="?tab={{ key }}"{% if key == tab %} aria-current="page"{% endif %}>
+      {{ label }}
+      {% if key == "scope" %}<span class="tabs__count">{{ lines_done }}/{{ lines_total }}</span>{% elif key == "photos" %}<span class="tabs__count">{{ photos|length }}</span>{% elif key == "punch" and project.open_punch_count %}<span class="tabs__count">{{ project.open_punch_count }}</span>{% endif %}
+    </a>
+  {% endfor %}
+</nav>
+
+{% if tab == "summary" %}
+  <div class="row" style="align-items: flex-start">
+    <div style="flex: 3 1 440px; display: flex; flex-direction: column; gap: 16px">
+      {% if attention %}
+        <section class="tile tile--problem" aria-labelledby="att-title">
+          <h2 class="tile__title" id="att-title">Needs attention</h2>
+          {% for item in attention %}<div class="list-row"><span>{{ item }}</span></div>{% endfor %}
+        </section>
+      {% endif %}
+      <section class="tile" aria-labelledby="trade-title">
+        <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 class="tile__title" id="trade-title">Scope by trade</h2><a href="?tab=scope" style="font-size: 13px; font-weight: 600">Open scope</a></div>
+        {% for t in trades %}
+          <div class="trade-row">
+            <span style="font-weight: 500">{{ t.label }}</span>
+            <span class="bar"><span class="bar__fill{% if t.pct == 100 %} bar__fill--ok{% endif %}" style="width: {{ t.pct }}%"></span></span>
+            <span class="list-row__sub">{{ t.done }} of {{ t.total }}{% if t.crews %} · {{ t.crews|join:", " }}{% endif %}</span>
+          </div>
+        {% empty %}
+          <p class="list-row__sub" style="margin: 0">No scope yet.</p>
+        {% endfor %}
+      </section>
+      <section class="tile" aria-labelledby="week-title">
+        <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 class="tile__title" id="week-title">Coming up this week</h2><a href="?tab=schedule" style="font-size: 13px; font-weight: 600">Full schedule</a></div>
+        {% for task in week_tasks %}{% include "projects/_task.html" with compact=True %}{% empty %}<p class="list-row__sub" style="margin: 0">Nothing scheduled for the next 7 days.</p>{% endfor %}
+      </section>
+    </div>
+    <div style="flex: 2 1 300px; display: flex; flex-direction: column; gap: 16px">
+      <section class="tile" aria-labelledby="ph-title">
+        <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 class="tile__title" id="ph-title">Latest photos</h2><a href="?tab=photos" style="font-size: 13px; font-weight: 600">All photos</a></div>
+        <div class="photo-grid photo-grid--small">
+          {% for photo in photos|slice:":6" %}<a href="{{ photo.image.url }}" target="_blank" rel="noopener" class="photo"><img src="{{ photo.image.url }}" alt="{{ photo.caption|default:photo.get_folder_display }}" loading="lazy"></a>{% empty %}<p class="list-row__sub" style="margin: 0; grid-column: 1 / -1">No photos yet.</p>{% endfor %}
+        </div>
+      </section>
+      <section class="tile" aria-labelledby="up-title">
+        <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 class="tile__title" id="up-title">Latest updates</h2><a href="?tab=log" style="font-size: 13px; font-weight: 600">Daily log</a></div>
+        {% for u in updates|slice:":4" %}{% include "projects/_update.html" %}{% empty %}<p class="list-row__sub" style="margin: 0">No updates yet.</p>{% endfor %}
+      </section>
+      {% if can_manage %}
+        <details class="tile more" style="padding: 18px 22px">
+          <summary style="margin: 0"><span class="more__closed">Project details and team</span><span class="more__open">Hide details</span>{% include "partials/icon.html" with name="chevron" size=16 %}</summary>
+          <form method="post" action="{% url 'projects:update' project.pk %}" style="display: flex; flex-direction: column; gap: 12px; margin-top: 12px">
+            {% csrf_token %}
+            <div class="field"><label for="pm">Project manager</label><select id="pm" name="project_manager"><option value="">Not assigned</option>{% for pm in pms %}<option value="{{ pm.pk }}"{% if pm.pk == project.project_manager_id %} selected{% endif %}>{{ pm.display_name }}</option>{% endfor %}</select></div>
+            <div class="form-grid" style="grid-template-columns: repeat(auto-fit, minmax(140px, 1fr))">
+              <div class="field"><label for="start">Start</label><input id="start" type="date" name="start_date" value="{{ project.start_date|date:'Y-m-d' }}"></div>
+              <div class="field"><label for="end">Target finish</label><input id="end" type="date" name="target_end_date" value="{{ project.target_end_date|date:'Y-m-d' }}"></div>
+            </div>
+            <div class="field"><label for="notes">Access notes for crews</label><input id="notes" name="access_notes" maxlength="300" value="{{ project.access_notes }}" placeholder="Gate code 4471, use the side door"></div>
+            <button class="btn" type="submit">Save details</button>
+          </form>
+        </details>
+      {% endif %}
+    </div>
+  </div>
+
+{% elif tab == "scope" %}
+  <p class="list-row__sub" style="margin: 0">{{ lines_done }} of {{ lines_total }} lines done. {% if can_manage %}Assign each trade to a crew; crews check off their own lines on site.{% else %}Check off your lines as you finish them.{% endif %}</p>
+  {% for t in trades %}
+    <section class="tile" id="trade-{{ t.key }}" aria-labelledby="t-{{ t.key }}">
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 4px">
+        <h2 class="tile__title" id="t-{{ t.key }}" style="margin: 0">{{ t.label }} <span class="list-row__sub">{{ t.done }}/{{ t.total }}</span></h2>
+        {% if can_manage %}
+          <form method="post" action="{% url 'projects:scope_assign' project.pk %}" class="filters">{% csrf_token %}
+            <input type="hidden" name="trade" value="{{ t.key }}">
+            <label class="select-pill">
+              <span class="select-pill__label">Crew</span>
+              <select name="crew" onchange="this.form.submit()">
+                <option value="">Not assigned</option>
+                {% for crew in crews %}<option value="{{ crew.pk }}"{% if t.crews|length == 1 and crew.display_name in t.crews %} selected{% endif %}>{{ crew.display_name }}</option>{% endfor %}
+              </select>
+              {% include "partials/icon.html" with name="chevron" size=16 %}
+            </label>
+          </form>
+        {% endif %}
+      </div>
+      {% for line in t.lines %}
+        <form method="post" action="{% url 'projects:scope_toggle' project.pk line.pk %}" class="check-row{% if line.done %} is-done{% endif %}">
+          {% csrf_token %}
+          <input type="hidden" name="done" value="{% if line.done %}0{% else %}1{% endif %}">
+          {% if can_manage or line.assigned_to_id == my_id %}
+            <button class="check" type="submit" aria-label="{% if line.done %}Mark not done{% else %}Mark done{% endif %}: {{ line.description }}" aria-pressed="{% if line.done %}true{% else %}false{% endif %}">{% if line.done %}{% include "partials/icon.html" with name="check" size=16 %}{% endif %}</button>
+          {% else %}
+            <span class="check" aria-hidden="true">{% if line.done %}{% include "partials/icon.html" with name="check" size=16 %}{% endif %}</span>
+          {% endif %}
+          <span class="check-row__text">
+            <span>{{ line.description }}</span>
+            <span class="list-row__sub">{{ line.room }} · {{ line.quantity|floatformat:"-2" }} {{ line.get_unit_display }}{% if line.assigned_to %} · {{ line.assigned_to.display_name }}{% endif %}{% if line.done %} · done {{ line.done_at|date:"M j" }}{% if line.done_by %} by {{ line.done_by.display_name }}{% endif %}{% endif %}</span>
+          </span>
+        </form>
+      {% endfor %}
+    </section>
+  {% empty %}
+    <div class="empty"><h2>No scope yet</h2><p>Scope comes from the signed estimate.</p></div>
+  {% endfor %}
+
+{% elif tab == "schedule" %}
+  {% if can_manage %}
+    <form method="post" action="{% url 'projects:task_add' project.pk %}" class="tile form-section">{% csrf_token %}
+      <h2 class="form-section__title">Add to the schedule</h2>
+      <div class="form-grid">
+        <div class="field" style="grid-column: 1 / -1"><label for="task-title">What</label><input id="task-title" name="title" maxlength="160" required placeholder="Electrical rough-in"></div>
+        <div class="field"><label for="task-kind">Type</label><select id="task-kind" name="kind">{% for v, l in task_kinds %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="task-trade">Trade <span class="field__help">(optional)</span></label><select id="task-trade" name="trade"><option value="">—</option>{% for v, l in trade_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="task-who">Who</label><select id="task-who" name="assigned_to"><option value="">Not assigned</option>{% for p in task_people %}<option value="{{ p.pk }}">{{ p.display_name }} · {{ p.role_label }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="task-start">Starts</label><input id="task-start" type="date" name="starts_on" required value="{{ today|date:'Y-m-d' }}"></div>
+        <div class="field"><label for="task-end">Ends</label><input id="task-end" type="date" name="ends_on" value="{{ today|date:'Y-m-d' }}"></div>
+      </div>
+      <div><button class="btn btn--primary" type="submit">Add task</button></div>
+    </form>
+  {% endif %}
+  <section class="tile" aria-label="Schedule">
+    {% for task in tasks %}{% include "projects/_task.html" %}{% empty %}<p class="list-row__sub" style="margin: 0">Nothing scheduled yet.</p>{% endfor %}
+  </section>
+
+{% elif tab == "photos" %}
+  {% if can_contribute %}
+    <form method="post" action="{% url 'projects:photo_add' project.pk %}" enctype="multipart/form-data" class="tile upload">{% csrf_token %}
+      <label class="upload__drop">
+        {% include "partials/icon.html" with name="camera" size=28 %}
+        <span><strong>Take or choose photos</strong><br><span class="list-row__sub">JPG, PNG, WEBP or HEIC · up to 15 MB each</span></span>
+        <input type="file" name="images" accept="image/*" capture="environment" multiple required>
+      </label>
+      <div class="form-grid">
+        <div class="field"><label for="ph-folder">Folder</label><select id="ph-folder" name="folder">{% for v, l in folder_choices %}<option value="{{ v }}"{% if v == "during" %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="ph-cap">Caption <span class="field__help">(optional)</span></label><input id="ph-cap" name="caption" maxlength="160" placeholder="Rough-in wiring, kitchen ceiling"></div>
+      </div>
+      <div><button class="btn btn--primary" type="submit">Upload</button></div>
+    </form>
+  {% endif %}
+  {% for folder, label, count in folders %}
+    {% if count %}
+      <section class="tile" aria-labelledby="f-{{ folder }}">
+        <h2 class="tile__title" id="f-{{ folder }}">{{ label }} <span class="list-row__sub">{{ count }}</span></h2>
+        <div class="photo-grid">
+          {% for photo in photos %}{% if photo.folder == folder %}
+            <figure class="photo-card">
+              <a href="{{ photo.image.url }}" target="_blank" rel="noopener" class="photo"><img src="{{ photo.image.url }}" alt="{{ photo.caption|default:label }}" loading="lazy"></a>
+              <figcaption><span>{{ photo.caption|default:"—" }}</span><span class="list-row__sub">{{ photo.uploaded_by.display_name }} · {{ photo.uploaded_at|date:"M j, g:i A" }}</span></figcaption>
+            </figure>
+          {% endif %}{% endfor %}
+        </div>
+      </section>
+    {% endif %}
+  {% empty %}{% endfor %}
+  {% if not photos %}<div class="empty"><h2>No photos yet</h2><p>Before, during and after photos protect everyone. Add the first ones above.</p></div>{% endif %}
+
+{% elif tab == "log" %}
+  {% if can_contribute %}
+    <form method="post" action="{% url 'projects:log_add' project.pk %}" class="tile form-section">{% csrf_token %}
+      <div class="field"><label for="log-body">Today on site</label><textarea id="log-body" name="body" rows="4" placeholder="What got done, any problems, what's next…"></textarea></div>
+      <div><button class="btn btn--primary" type="submit">Save to daily log</button></div>
+    </form>
+  {% endif %}
+  <section class="tile" aria-label="Daily log">
+    <div class="timeline">{% for u in updates %}{% include "projects/_update.html" %}{% empty %}<p class="list-row__sub" style="margin: 0">No updates yet.</p>{% endfor %}</div>
+  </section>
+
+{% elif tab == "punch" %}
+  {% if can_manage %}
+    <form method="post" action="{% url 'projects:punch_add' project.pk %}" class="add-line tile">{% csrf_token %}
+      <label class="visually-hidden" for="punch-desc">New punch list item</label>
+      <input id="punch-desc" name="description" maxlength="200" required placeholder="Touch up paint above the pantry door" style="flex: 1">
+      <button class="btn btn--primary" type="submit">{% include "partials/icon.html" with name="plus" %}Add item</button>
+    </form>
+  {% endif %}
+  <section class="tile" aria-label="Punch list">
+    {% for item in punch %}
+      <form method="post" action="{% url 'projects:punch_toggle' project.pk item.pk %}" class="check-row{% if item.done %} is-done{% endif %}">{% csrf_token %}
+        <input type="hidden" name="done" value="{% if item.done %}0{% else %}1{% endif %}">
+        {% if can_contribute %}<button class="check" type="submit" aria-label="{% if item.done %}Reopen{% else %}Mark done{% endif %}: {{ item.description }}">{% if item.done %}{% include "partials/icon.html" with name="check" size=16 %}{% endif %}</button>{% else %}<span class="check" aria-hidden="true"></span>{% endif %}
+        <span class="check-row__text"><span>{{ item.description }}</span><span class="list-row__sub">Added {{ item.created_at|date:"M j" }}{% if item.done %} · done {{ item.done_at|date:"M j" }}{% endif %}</span></span>
+      </form>
+    {% empty %}
+      <p class="list-row__sub" style="margin: 0">Nothing on the punch list. Add items during the walkthrough.</p>
+    {% endfor %}
+  </section>
+{% endif %}
+{% endblock %}

@@ -17,8 +17,19 @@
 <div class="row">
   <section class="tile tile--accent" style="flex: 2 1 460px; min-height: 210px">
     <span class="tile__label">Today's focus</span>
-    <h2>Your day will build itself here as soon as the first jobs are added.</h2>
-    <p style="margin: 0">Leads and customers are live. Projects, orders and money arrive in the next phases.</p>
+    {% if focus %}
+      <h2>{{ focus.title }}</h2>
+      <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center">
+        <a class="btn btn--dark" href="{% url 'projects:detail' focus.url %}?tab=schedule">Open the job</a>
+        <span>{{ focus.note }}</span>
+      </div>
+    {% elif jobs %}
+      <h2>Nothing overdue and nothing scheduled this week.</h2>
+      <p style="margin: 0">A good moment to plan the next tasks on your jobs.</p>
+    {% else %}
+      <h2>Your day builds itself from your leads and jobs.</h2>
+      <p style="margin: 0">Leads, estimates and projects are live. Orders and money arrive in the next phases.</p>
+    {% endif %}
   </section>
   <section class="tile" style="flex: 1 1 260px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px">
     <div>
@@ -28,6 +39,40 @@
     <p class="stat__note" style="margin: 0">{{ store_label }} · the menu shows only what this role can open.</p>
   </section>
 </div>
+
+{% if jobs or my_tasks %}
+  <div class="row" style="align-items: flex-start">
+    {% if my_tasks %}
+      <section class="tile" style="flex: 2 1 340px" aria-labelledby="tasks-title">
+        <h2 class="tile__title" id="tasks-title">Your tasks this week</h2>
+        {% for task in my_tasks %}
+          <a class="task-row" href="{% url 'projects:detail' task.project.pk %}?tab=schedule" style="text-decoration: none; color: inherit">
+            <span class="task-row__date">{{ task.starts_on|date:"D j" }}</span>
+            <span class="task-row__body"><span>{{ task.title }}</span><span class="list-row__sub">{{ task.project.lead.customer.name }}{% if task.assigned_to and task.assigned_to != user %} · {{ task.assigned_to.display_name }}{% endif %}</span></span>
+            {% if task.ends_on < today_date %}<span class="badge badge--danger">Overdue</span>{% endif %}
+          </a>
+        {% endfor %}
+      </section>
+    {% endif %}
+    {% if jobs %}
+      <section style="flex: 3 1 440px; display: flex; flex-direction: column; gap: 12px" aria-labelledby="jobs-title">
+        <div style="display: flex; justify-content: space-between; align-items: baseline">
+          <h2 class="tile__title" id="jobs-title" style="margin: 0">Your jobs</h2>
+          <a href="{% url 'projects:list' %}" style="font-size: 13px; font-weight: 600">All projects</a>
+        </div>
+        <div class="project-grid" style="grid-template-columns: repeat(auto-fill, minmax(240px, 1fr))">
+          {% for j in jobs %}
+            <a class="project-card" href="{% url 'projects:detail' j.project.pk %}">
+              <span class="project-card__top"><strong class="project-card__name">{{ j.project.lead.customer.name }}</strong><span class="badge badge--{{ j.tone }}">{{ j.health }}</span></span>
+              <span style="display: flex; justify-content: space-between; font-size: 13px"><span style="font-weight: 600">{{ j.project.get_stage_display }}</span><span class="list-row__sub">{{ j.progress }}%</span></span>
+              <span class="bar"><span class="bar__fill" style="width: {{ j.progress }}%"></span></span>
+            </a>
+          {% endfor %}
+        </div>
+      </section>
+    {% endif %}
+  </div>
+{% endif %}
 
 <div class="row">
   <section class="tile" style="flex: 3 1 480px" aria-labelledby="access-title">

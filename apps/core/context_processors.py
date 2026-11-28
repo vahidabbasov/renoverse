@@ -17,13 +17,22 @@ def app_shell(request):
     from django.urls import reverse
 
     from apps.accounts.permissions import Action, Area, can
-    from apps.crm.panels import panel_items
+    from apps.crm.panels import panel_items as lead_panel
+    from apps.projects.models import Project
+    from apps.projects.panels import panel_items as project_panel
 
-    quick_url = reverse("crm:lead_new") if can(user, Area.LEADS, Action.CREATE) else None
+    quick_url = None
+    if can(user, Area.LEADS, Action.CREATE):
+        quick_url = reverse("crm:lead_new")
+    elif can(user, Area.PROJECTS):
+        current = Project.objects.visible_to(user).active().first()
+        if current:
+            quick_url = reverse("projects:detail", args=[current.pk]) + "?tab=photos"
+    items = project_panel(user)
     return {
         "quick_url": quick_url,
         "nav_items": nav_for(user, request.path),
-        "panel_items": panel_items(user),
+        "panel_items": items if items is not None else lead_panel(user),
         "shell": ROLE_SHELL[user.effective_role],
         "store_label": store_label,
         "debug_tools": settings.DEBUG,

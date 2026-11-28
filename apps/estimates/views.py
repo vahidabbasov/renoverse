@@ -100,6 +100,8 @@ def estimate_detail(request, pk):
             "can_send": can_send,
             "send_blocker": send_blocker,
             "my_limit": discount_limit(user),
+            "project": getattr(estimate.lead, "project", None),
+            "can_create_project": can(user, Area.PROJECTS, Action.CREATE),
             "can_approve_discount": (
                 estimate.needs_discount_approval
                 and can(user, Area.ESTIMATES, Action.APPROVE)
@@ -258,6 +260,14 @@ def estimate_sign(request, pk):
         messages.error(request, "Type the name of the person who signed.")
     else:
         estimate.mark_signed(request.user, name)
+        from apps.projects.models import Project
+
+        if not Project.objects.filter(lead=estimate.lead).exists():
+            project = Project.create_from_estimate(estimate, request.user)
+            messages.success(
+                request, f"Signed by {name}. The lead is Won and the project is ready."
+            )
+            return redirect("projects:detail", pk=project.pk)
         messages.success(request, f"Signed by {name}. The lead is now Won.")
     return back(estimate)
 

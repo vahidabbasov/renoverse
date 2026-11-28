@@ -1,0 +1,48 @@
+{% extends "app.html" %}
+{% load crm_tags %}
+{% block title %}Projects{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">{{ store_label }} · {{ cards|length }} {% if show == "done" %}completed{% else %}active{% endif %}</p>
+    <h1 class="page-title">Projects</h1>
+  </div>
+  <div class="filters">
+    <a class="pill-link{% if show != 'done' %} is-on{% endif %}" href="?show=active{% if mine %}&mine=1{% endif %}">Active</a>
+    <a class="pill-link{% if show == 'done' %} is-on{% endif %}" href="?show=done{% if mine %}&mine=1{% endif %}">Completed</a>
+    {% if is_pm %}<a class="pill-link{% if mine %} is-on{% endif %}" href="?show={{ show }}{% if not mine %}&mine=1{% endif %}">Only mine</a>{% endif %}
+  </div>
+</div>
+
+<div class="project-grid">
+  {% for c in cards %}
+    {% with p=c.project %}
+      <a class="project-card" href="{% url 'projects:detail' p.pk %}">
+        <span class="project-card__top">
+          <span style="min-width: 0">
+            <strong class="project-card__name">{{ p.lead.customer.name }}</strong>
+            <span class="list-row__sub">{{ p.lead.project_types_display }} · {{ p.lead.home.city }}</span>
+          </span>
+          <span class="badge badge--{{ c.tone }}">{{ c.health }}</span>
+        </span>
+        <span style="display: flex; flex-direction: column; gap: 6px">
+          <span style="display: flex; justify-content: space-between; font-size: 13px"><span style="font-weight: 600">{{ p.get_stage_display }}</span><span class="list-row__sub">{{ c.progress }}% of scope done</span></span>
+          <span class="bar"><span class="bar__fill" style="width: {{ c.progress }}%"></span></span>
+        </span>
+        <span class="list-row__sub">
+          {% if c.next_task %}Next: <span style="color: var(--text)">{{ c.next_task.title }}</span> · {{ c.next_task.starts_on|date:"M j" }}{% else %}No upcoming tasks{% endif %}
+        </span>
+        <span class="project-card__foot">
+          <span>PM: {{ p.project_manager.display_name|default:"not assigned" }}</span>
+          {% if show_values %}<strong>{{ p.contract_value|money_short }}</strong>{% endif %}
+        </span>
+      </a>
+    {% endwith %}
+  {% empty %}
+    <div class="empty" style="grid-column: 1 / -1">
+      <h2>{% if show == "done" %}No completed projects yet{% else %}No active projects{% endif %}</h2>
+      <p>Projects appear here when a customer signs an estimate.</p>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

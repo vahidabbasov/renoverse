@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     "apps.core",
     "apps.crm",
     "apps.estimates",
+    "apps.projects",
 ]
 
 MIDDLEWARE = [
@@ -107,6 +108,11 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# Job photos and documents. Local folder in development; S3-compatible storage when hosted.
+MEDIA_URL = "media/"
+MEDIA_ROOT = BASE_DIR / "media"
+DATA_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

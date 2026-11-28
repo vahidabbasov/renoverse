@@ -83,6 +83,10 @@ class Command(BaseCommand):
 
         create_demo_price_list(self.stdout)
         create_demo_estimates(self.stdout)
+
+        from apps.projects.demo import create_demo_projects
+
+        create_demo_projects(self.stdout)
         self.stdout.write(
             self.style.SUCCESS(f"Seeded {len(STORES)} stores and {len(PEOPLE)} people.")
         )

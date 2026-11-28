@@ -84,8 +84,58 @@ def home(request):
             "access": access_summary(user),
             "upcoming": upcoming,
             "ready": ready,
+            **work_summary(user, now.date()),
         },
     )
+
+
+def work_summary(user, today) -> dict:
+    """Jobs, this week's tasks and the one thing to focus on, for people who run projects."""
+    from datetime import timedelta
+
+    from django.db.models import Q
+
+    from apps.projects.models import Project, Task
+
+    if not can(user, Area.PROJECTS):
+        return {"jobs": [], "my_tasks": [], "focus": None}
+    projects = Project.objects.visible_to(user).active().select_related("lead__customer")
+    if user.effective_role in {"ceo", "store_manager", "accountant", "warehouse_manager"}:
+        projects = projects[:6]
+    jobs = []
+    for project in projects:
+        label, tone = project.health(today)
+        jobs.append({"project": project, "progress": project.progress(), "health": label,
+                     "tone": tone})  # fmt: skip
+    mine = Q(assigned_to=user) | Q(project__project_manager=user)
+    open_tasks = (
+        Task.objects.filter(mine, project__in=Project.objects.visible_to(user))
+        .exclude(status=Task.Status.DONE)
+        .select_related("project__lead__customer", "assigned_to")
+        .order_by("starts_on")
+    )
+    overdue = [t for t in open_tasks if t.ends_on < today]
+    week = [
+        t for t in open_tasks if today <= t.ends_on and t.starts_on <= today + timedelta(days=7)
+    ]
+    focus = None
+    if overdue:
+        task = overdue[0]
+        more = len(overdue) - 1
+        focus = {
+            "title": f"“{task.title}” at {task.project.lead.customer.name} is overdue.",
+            "note": f"{more} more task{'s' if more != 1 else ''} also overdue." if more else
+            "Update it or move the date so the schedule stays honest.",
+            "url": task.project.pk,
+        }  # fmt: skip
+    elif week:
+        task = week[0]
+        focus = {
+            "title": f"Next up: {task.title} at {task.project.lead.customer.name}.",
+            "note": f"{task.starts_on:%A, %b %-d}. Nothing is overdue.",
+            "url": task.project.pk,
+        }
+    return {"jobs": jobs, "my_tasks": overdue + week, "focus": focus, "today_date": today}
 
 
 @login_required

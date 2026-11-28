@@ -46,6 +46,9 @@
         <div class="panel__head"><h2 class="panel__title" id="live-panel">{{ shell.panel_title }}</h2></div>
         {% for item in panel_items %}
           <a class="panel__item" href="{{ item.url }}">
+            {% if item.ring %}
+              <svg width="34" height="34" viewBox="0 0 34 34" role="img" aria-label="{{ item.pct }} percent done" style="flex: 0 0 auto"><circle cx="17" cy="17" r="13" fill="none" stroke="#2A3E33" stroke-width="4"/><circle cx="17" cy="17" r="13" fill="none" stroke="var(--{% if item.tone == 'danger' %}danger{% elif item.tone == 'warn' %}warn{% else %}ok{% endif %})" stroke-width="4" stroke-linecap="round" stroke-dasharray="{{ item.dash }}" transform="rotate(-90 17 17)"/></svg>
+            {% endif %}
             <span class="panel__item-text">
               <span class="panel__item-title">{{ item.title }}</span>
               <span class="panel__item-sub">{{ item.sub }}</span>

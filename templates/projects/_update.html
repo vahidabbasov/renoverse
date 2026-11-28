@@ -1,0 +1,7 @@
+<div class="timeline__item">
+  <span class="timeline__kind">{{ u.get_kind_display }}</span>
+  <div style="flex: 1; min-width: 0">
+    <div class="timeline__body">{{ u.body }}</div>
+    <div class="timeline__meta">{{ u.author.display_name|default:"System" }} · {{ u.created_at|date:"M j, g:i A" }}</div>
+  </div>
+</div>
