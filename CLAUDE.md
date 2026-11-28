@@ -57,4 +57,6 @@ Checks before pushing: `ruff check . && ruff format --check . && pytest`.
   email API (Resend or Brevo free tier) when password-reset or notifications are added.
 - **Free plan limits:** sleeps after 15 minutes idle (first visit ~1 minute); fine for
   trying it out, upgrade to Starter when staff rely on it daily.
-- Live address and setup steps: see `docs/DEPLOY.md`.
+- **Live address:** https://renoverse.onrender.com (Render service `renoverse`, Neon
+  database created through Vercel's Neon integration, region iad1 / US East).
+- Setup steps: see `docs/DEPLOY.md`.
