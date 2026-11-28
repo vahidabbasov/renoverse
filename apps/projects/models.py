@@ -7,6 +7,7 @@ and a punch list record the job as it happens.
 
 from __future__ import annotations
 
+from datetime import timedelta
 from pathlib import Path
 
 from django.conf import settings
@@ -17,7 +18,18 @@ from django.utils import timezone
 
 from apps.accounts.permissions import Area, Scope, scope_for
 from apps.crm.models import Lead
-from apps.estimates.models import Estimate, Trade, Unit
+from apps.estimates.models import (
+    DEFAULT_TAX_RATE,
+    ZERO,
+    Estimate,
+    Kind,
+    PriceItem,
+    Totals,
+    Trade,
+    Unit,
+    calculate_totals,
+    money,
+)
 
 PHOTO_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".heic"}
 MAX_PHOTO_BYTES = 15 * 1024 * 1024
@@ -109,6 +121,14 @@ class Project(models.Model):
         lines = self.scope_lines.all()
         total = len(lines)
         return round(100 * sum(1 for line in lines if line.done) / total) if total else 0
+
+    def signed_changes_total(self):
+        """What signed change orders added to (or took off) the contract."""
+        signed = self.change_orders.filter(status=ChangeOrder.Status.SIGNED)
+        return money(sum((order.totals().total for order in signed), ZERO))
+
+    def current_contract_value(self):
+        return money(self.contract_value + self.signed_changes_total())
 
     def open_punch_count(self) -> int:
         return self.punch_items.filter(done=False).count()
@@ -303,6 +323,7 @@ class Update(models.Model):
         LOG = "log", "Daily log"
         STAGE = "stage", "Stage"
         NOTE = "note", "Note"
+        CHANGE = "change", "Change order"
 
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="updates")
     author = models.ForeignKey(
@@ -317,3 +338,179 @@ class Update(models.Model):
 
     def __str__(self) -> str:
         return f"{self.get_kind_display()} · {self.project}"
+
+
+class ChangeOrder(models.Model):
+    """Work added to (or removed from) a signed job, priced and signed by the customer.
+
+    Flow: a PM or designer drafts it and asks for approval; a store manager or the CEO
+    approves it, which makes it ready for the customer; once the customer signs, the
+    lines join the scope of work, the contract grows and the finish date moves.
+    Managers can approve their own drafts in one step.
+    """
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        PENDING = "pending", "Waiting for approval"
+        SENT = "sent", "Waiting for customer"
+        SIGNED = "signed", "Signed"
+        DECLINED = "declined", "Declined"
+
+    class Reason(models.TextChoices):
+        CUSTOMER = "customer", "Customer request"
+        HIDDEN = "hidden", "Hidden condition found on site"
+        DESIGN = "design", "Design change"
+        CODE = "code", "Code or inspector requirement"
+        CREDIT = "credit", "Credit or removed work"
+
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="change_orders")
+    number = models.PositiveIntegerField(editable=False)
+    title = models.CharField(max_length=120)
+    reason = models.CharField(max_length=10, choices=Reason.choices, default=Reason.CUSTOMER)
+    notes = models.TextField(blank=True, help_text="Shown to the customer.")
+    schedule_days = models.IntegerField(
+        default=0, help_text="Working days this adds to the schedule (negative to shorten)."
+    )
+    tax_rate = models.DecimalField(max_digits=5, decimal_places=2, default=DEFAULT_TAX_RATE)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="+",
+    )  # fmt: skip
+    created_at = models.DateTimeField(auto_now_add=True)
+    approved_at = models.DateTimeField(null=True, blank=True)
+    signed_at = models.DateTimeField(null=True, blank=True)
+    signed_name = models.CharField(max_length=120, blank=True)
+
+    class Meta:
+        ordering = ["-number"]
+        constraints = [
+            models.UniqueConstraint(fields=["project", "number"], name="unique_co_number")
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.display_number} · {self.title}"
+
+    def save(self, *args, **kwargs):
+        if not self.number:
+            last = self.project.change_orders.aggregate(n=models.Max("number"))["n"] or 0
+            self.number = last + 1
+        super().save(*args, **kwargs)
+
+    @property
+    def display_number(self) -> str:
+        return f"CO-{self.number}"
+
+    @property
+    def is_editable(self) -> bool:
+        return self.status == self.Status.DRAFT
+
+    @property
+    def is_open(self) -> bool:
+        return self.status in {self.Status.DRAFT, self.Status.PENDING, self.Status.SENT}
+
+    def totals(self) -> Totals:
+        return calculate_totals(self.lines.all(), ZERO, self.tax_rate)
+
+    def blocker(self) -> str:
+        """Why this draft can't move on yet ("" when it can)."""
+        if not self.lines.exists():
+            return "Add at least one line first."
+        return ""
+
+    def _log(self, user, body: str):
+        Update.objects.create(project=self.project, author=user, kind=Update.Kind.CHANGE, body=body)
+
+    def submit(self, user):
+        self.status = self.Status.PENDING
+        self.save(update_fields=["status"])
+        self._log(user, f"{self.display_number} “{self.title}” sent for approval.")
+
+    def approve(self, user):
+        self.status = self.Status.SENT
+        self.approved_by = user
+        self.approved_at = timezone.now()
+        self.save(update_fields=["status", "approved_by", "approved_at"])
+        self._log(user, f"{self.display_number} approved and ready for the customer to sign.")
+
+    def send_back(self, user, note: str = ""):
+        self.status = self.Status.DRAFT
+        self.approved_by = None
+        self.approved_at = None
+        self.save(update_fields=["status", "approved_by", "approved_at"])
+        extra = f" Note: {note}" if note else ""
+        self._log(user, f"{self.display_number} sent back for changes.{extra}")
+
+    def decline(self, user):
+        self.status = self.Status.DECLINED
+        self.save(update_fields=["status"])
+        self._log(user, f"{self.display_number} declined by the customer.")
+
+    @transaction.atomic
+    def mark_signed(self, user, name: str):
+        self.status = self.Status.SIGNED
+        self.signed_at = timezone.now()
+        self.signed_name = name
+        self.save(update_fields=["status", "signed_at", "signed_name"])
+        project = self.project
+        position = (project.scope_lines.aggregate(p=models.Max("position"))["p"] or 0) + 1
+        for line in self.lines.all():
+            if line.total <= 0:
+                continue  # credits change the price, not the work list
+            ScopeLine.objects.create(
+                project=project, room=f"{self.display_number}: {self.title}"[:80],
+                trade=line.trade, description=line.description, quantity=line.quantity,
+                unit=line.unit, position=position,
+            )  # fmt: skip
+            position += 1
+        if self.schedule_days and project.target_end_date:
+            project.target_end_date += timedelta(days=self.schedule_days)
+            project.save(update_fields=["target_end_date"])
+        total = self.totals().total
+        sign = "+" if total >= 0 else "−"
+        self._log(
+            user,
+            f"{self.display_number} signed by {name}: {sign}${abs(total):,.2f}"
+            + (f", {self.schedule_days:+d} days" if self.schedule_days else "")
+            + ".",
+        )
+
+
+class ChangeOrderLine(models.Model):
+    change_order = models.ForeignKey(ChangeOrder, on_delete=models.CASCADE, related_name="lines")
+    price_item = models.ForeignKey(PriceItem, null=True, blank=True, on_delete=models.SET_NULL)
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    trade = models.CharField(max_length=20, choices=Trade.choices)
+    description = models.CharField(max_length=200)
+    unit = models.CharField(max_length=10, choices=Unit.choices)
+    quantity = models.DecimalField(max_digits=10, decimal_places=2)
+    unit_cost = models.DecimalField(max_digits=10, decimal_places=2, default=ZERO)
+    unit_price = models.DecimalField(
+        max_digits=10, decimal_places=2, help_text="Negative for a credit."
+    )
+    position = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["position", "pk"]
+
+    def __str__(self) -> str:
+        return self.description
+
+    @property
+    def total(self):
+        return money(self.quantity * self.unit_price)
+
+    @property
+    def cost_total(self):
+        return money(self.quantity * self.unit_cost)
+
+    @classmethod
+    def from_price_item(cls, change_order, item: PriceItem, quantity) -> ChangeOrderLine:
+        return cls(
+            change_order=change_order, price_item=item, kind=item.kind, trade=item.trade,
+            description=item.name, unit=item.unit, quantity=quantity,
+            unit_cost=item.unit_cost, unit_price=item.unit_price,
+        )  # fmt: skip

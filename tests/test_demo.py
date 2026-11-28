@@ -116,3 +116,15 @@ def test_every_demo_role_can_open_its_pages(client, demo_on):
             for tab in ["summary", "scope", "schedule", "photos", "log", "punch"]:
                 url = reverse("projects:detail", args=[project.pk]) + f"?tab={tab}"
                 assert client.get(url).status_code in {200, 403, 404}, (username, tab)
+
+
+@pytest.mark.django_db
+def test_if_stale_rebuilds_when_sample_data_is_missing(demo_on):
+    from apps.projects.models import ChangeOrder
+
+    call_command("demo_reset")
+    first_id = User.objects.get(username="dana").pk
+    ChangeOrder.objects.all().delete()
+    call_command("demo_reset", if_stale=True)
+    assert User.objects.get(username="dana").pk != first_id
+    assert ChangeOrder.objects.count() == 3

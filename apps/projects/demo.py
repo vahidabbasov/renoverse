@@ -1,13 +1,14 @@
 """A demo project in progress, built from the signed demo estimate."""
 
 from datetime import timedelta
+from decimal import Decimal
 
 from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.estimates.models import Estimate, Trade
 
-from .models import Project, Stage, Task, Update
+from .models import ChangeOrder, ChangeOrderLine, Project, Stage, Task, Update
 
 
 def create_demo_projects(stdout=None) -> int:
@@ -66,6 +67,48 @@ def create_demo_projects(stdout=None) -> int:
     ]:  # fmt: skip
         Update.objects.create(project=project, author=author, kind=Update.Kind.LOG, body=body,
                               created_at=now - timedelta(days=days_ago))  # fmt: skip
+    create_demo_change_orders(project, users)
     if stdout:
-        stdout.write("Created 1 demo project.")
+        stdout.write("Created 1 demo project with 3 change orders.")
     return 1
+
+
+def _line(order, kind, trade, description, unit, qty, cost, price):
+    ChangeOrderLine.objects.create(
+        change_order=order, kind=kind, trade=trade, description=description, unit=unit,
+        quantity=Decimal(qty), unit_cost=Decimal(cost), unit_price=Decimal(price),
+    )  # fmt: skip
+
+
+def create_demo_change_orders(project, users):
+    """One signed, one waiting for a manager, one draft — so every role sees the flow."""
+    sam, jamie, nora = users.get("sam"), users.get("jamie"), users.get("nora")
+    lighting = ChangeOrder.objects.create(
+        project=project, title="Under-cabinet LED lighting", created_by=jamie,
+        reason=ChangeOrder.Reason.CUSTOMER, schedule_days=1,
+        notes="Warm white (2700K) strips under all upper cabinets, on a dimmer by the sink.",
+    )  # fmt: skip
+    _line(lighting, "material", Trade.ELECTRICAL, "LED tape light kit with drivers", "each", 4,
+          "38", "95")  # fmt: skip
+    _line(lighting, "labor", Trade.ELECTRICAL, "Install lighting and dimmer", "hour", 6, "55",
+          "110")  # fmt: skip
+    lighting.approve(nora)
+    lighting.mark_signed(sam, project.customer.name)
+
+    subfloor = ChangeOrder.objects.create(
+        project=project, title="Replace water-damaged subfloor", created_by=sam,
+        reason=ChangeOrder.Reason.HIDDEN, schedule_days=2,
+        notes="Found soft, stained plywood under the old sink base during demo. Photos on file.",
+    )  # fmt: skip
+    _line(subfloor, "material", Trade.FRAMING, "3/4 in. tongue-and-groove plywood", "sqft", 48,
+          "2.10", "4.50")  # fmt: skip
+    _line(subfloor, "labor", Trade.FRAMING, "Remove and replace subfloor", "hour", 8, "48",
+          "95")  # fmt: skip
+    subfloor.submit(sam)
+
+    credit = ChangeOrder.objects.create(
+        project=project, title="Keep existing pantry door", created_by=jamie,
+        reason=ChangeOrder.Reason.CREDIT,
+    )  # fmt: skip
+    _line(credit, "material", Trade.FRAMING, "Pantry door slab and hardware (removed)", "each",
+          1, "0", "-420")  # fmt: skip

@@ -14,12 +14,23 @@ from apps.accounts.permissions import Action, Area, can
 from apps.estimates.models import Estimate, Trade
 
 from . import access
-from .models import Photo, Project, PunchItem, ScopeLine, Stage, Task, Update, validate_photo
+from .models import (
+    ChangeOrder,
+    Photo,
+    Project,
+    PunchItem,
+    ScopeLine,
+    Stage,
+    Task,
+    Update,
+    validate_photo,
+)
 
 TABS = [
     ("summary", "Summary"),
     ("scope", "Scope"),
     ("schedule", "Schedule"),
+    ("changes", "Changes"),
     ("photos", "Photos"),
     ("log", "Daily log"),
     ("punch", "Punch list"),
@@ -105,9 +116,12 @@ def create_from_estimate(request, estimate_pk):
 def project_detail(request, pk):
     user = request.user
     project = get_project_for(user, pk)
+    see_changes = access.can_view_changes(user)
+    tabs = [t for t in TABS if t[0] != "changes" or see_changes]
     tab = request.GET.get("tab", "summary")
-    if tab not in dict(TABS):
+    if tab not in dict(tabs):
         tab = "summary"
+    change_orders = list(project.change_orders.prefetch_related("lines")) if see_changes else []
     today = timezone.localdate()
     lines = list(project.scope_lines.select_related("assigned_to", "done_by"))
     if user.effective_role == Role.CREW:
@@ -141,6 +155,10 @@ def project_detail(request, pk):
         )
     if not project.project_manager_id:
         attention.append("No project manager assigned yet")
+    if access.can_approve_change(user):
+        for order in change_orders:
+            if order.status == order.Status.PENDING:
+                attention.append(f"{order.display_number} “{order.title}” is waiting for approval")
     photos = project.photos.select_related("uploaded_by")
     folder_counts = {f: 0 for f, _ in Photo.Folder.choices}
     for photo in photos:
@@ -151,7 +169,12 @@ def project_detail(request, pk):
         {
             "project": project,
             "tab": tab,
-            "tabs": TABS,
+            "tabs": tabs,
+            "change_orders": [(order, order.totals()) for order in change_orders],
+            "open_changes": sum(1 for order in change_orders if order.is_open),
+            "changes_total": project.signed_changes_total() if see_changes else None,
+            "can_request_change": access.can_request_change(user),
+            "change_reasons": ChangeOrder.Reason.choices,
             "stages": [
                 {
                     "value": s.value,

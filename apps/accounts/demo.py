@@ -38,10 +38,18 @@ def demo_logins() -> list[User]:
 
 
 def needs_reset(now=None) -> bool:
+    """Rebuild when the sample data is old, or when part of it is missing (a visitor
+    deleted it, or a new feature added sample records the current data doesn't have)."""
+    from apps.crm.models import Lead
+    from apps.estimates.models import Estimate
+    from apps.projects.models import ChangeOrder, Project
+
     now = now or timezone.now()
     oldest = User.objects.filter(is_demo=True).order_by("date_joined").first()
     limit = timedelta(hours=settings.DEMO_RESET_HOURS)
-    return oldest is None or oldest.date_joined < now - limit
+    if oldest is None or oldest.date_joined < now - limit:
+        return True
+    return not all(model.objects.exists() for model in (Lead, Estimate, Project, ChangeOrder))
 
 
 @transaction.atomic

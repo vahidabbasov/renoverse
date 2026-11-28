@@ -1,0 +1,165 @@
+{% extends "app.html" %}
+{% load crm_tags %}
+{% block title %}{{ order.display_number }} · {{ project.lead.customer.name }}{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'projects:detail' project.pk %}?tab=changes">{% include "partials/icon.html" with name="arrow-left" size=16 %}{{ project.lead.customer.name }} · Changes</a>
+
+<section class="tile" style="display: flex; flex-direction: column; gap: 14px">
+  <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; align-items: flex-start">
+    <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+        <h1 class="display" style="font-size: 30px">{{ order.title }}</h1>
+        <span class="badge {% if order.status == 'signed' %}badge--ok{% elif order.status == 'declined' %}badge--danger{% elif order.status == 'draft' %}badge--neutral{% else %}badge--warn{% endif %}">{{ order.get_status_display }}</span>
+      </div>
+      <p class="list-row__sub" style="margin: 0">{{ order.display_number }} · {{ order.get_reason_display }} · Started {{ order.created_at|date:"M j, Y" }}{% if order.created_by %} by {{ order.created_by.display_name }}{% endif %}{% if order.schedule_days %} · {{ order.schedule_days|stringformat:"+d" }} days on the schedule{% endif %}</p>
+      {% if order.approved_by %}<p class="list-row__sub" style="margin: 0">Approved by {{ order.approved_by.display_name }} on {{ order.approved_at|date:"M j, Y" }}</p>{% endif %}
+      {% if order.status == "signed" %}<p style="margin: 0; color: var(--ok)">Signed by {{ order.signed_name }} on {{ order.signed_at|date:"M j, Y" }}. The new work is on the scope list.</p>{% endif %}
+    </div>
+    <div class="form-actions">
+      <a class="btn" href="{% url 'projects:change_print' project.pk order.pk %}" target="_blank" rel="noopener">{% include "partials/icon.html" with name="print" %}Customer copy</a>
+      {% if order.status == "draft" %}
+        {% if can_approve %}
+          <form method="post" action="{% url 'projects:change_action' project.pk order.pk %}">{% csrf_token %}<input type="hidden" name="action" value="approve">
+            <button class="btn btn--primary" type="submit"{% if blocker %} disabled title="{{ blocker }}"{% endif %}>{% include "partials/icon.html" with name="check" %}Approve</button>
+          </form>
+        {% elif can_submit %}
+          <form method="post" action="{% url 'projects:change_action' project.pk order.pk %}">{% csrf_token %}<input type="hidden" name="action" value="submit">
+            <button class="btn btn--primary" type="submit"{% if blocker %} disabled title="{{ blocker }}"{% endif %}>Ask for approval</button>
+          </form>
+        {% endif %}
+      {% elif order.status == "pending" and can_approve %}
+        <form method="post" action="{% url 'projects:change_action' project.pk order.pk %}">{% csrf_token %}<input type="hidden" name="action" value="send_back"><button class="btn" type="submit">Send back</button></form>
+        <form method="post" action="{% url 'projects:change_action' project.pk order.pk %}">{% csrf_token %}<input type="hidden" name="action" value="approve">
+          <button class="btn btn--primary" type="submit">{% include "partials/icon.html" with name="check" %}Approve</button>
+        </form>
+      {% elif order.status == "sent" %}
+        {% if can_approve %}<form method="post" action="{% url 'projects:change_action' project.pk order.pk %}">{% csrf_token %}<input type="hidden" name="action" value="send_back"><button class="btn" type="submit">Edit again</button></form>{% endif %}
+        {% if can_sign %}<form method="post" action="{% url 'projects:change_action' project.pk order.pk %}">{% csrf_token %}<input type="hidden" name="action" value="decline"><button class="btn btn--quiet" type="submit">Customer declined</button></form>{% endif %}
+      {% elif order.status == "declined" and can_submit %}
+        <form method="post" action="{% url 'projects:change_action' project.pk order.pk %}">{% csrf_token %}<input type="hidden" name="action" value="reopen"><button class="btn" type="submit">Reopen as draft</button></form>
+      {% endif %}
+    </div>
+  </div>
+  <ol class="co-flow" aria-label="Change order steps">
+    {% with s=order.status %}
+      <li class="{% if s == 'draft' %}is-current{% else %}is-done{% endif %}">Draft</li>
+      <li class="{% if s == 'pending' %}is-current{% elif s == 'sent' or s == 'signed' or s == 'declined' %}is-done{% endif %}">Manager approval</li>
+      <li class="{% if s == 'sent' %}is-current{% elif s == 'signed' or s == 'declined' %}is-done{% endif %}">Customer signs</li>
+      <li class="{% if s == 'signed' %}is-current{% endif %}">Added to the job</li>
+    {% endwith %}
+  </ol>
+</section>
+
+{% if order.status == "pending" and not can_approve %}
+  <p class="toast" style="margin: 0">Waiting for a store manager or the CEO to approve the price. You'll see it change here.</p>
+{% endif %}
+
+{% if can_sign %}
+  <form method="post" action="{% url 'projects:change_sign' project.pk order.pk %}" class="tile tile--accent" style="flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px">
+    {% csrf_token %}
+    <span style="flex: 1 1 260px"><strong>Customer signed?</strong> The new work joins the scope list, the contract grows by {{ totals.total|money }}{% if order.schedule_days %} and the finish date moves {{ order.schedule_days|stringformat:"+d" }} days{% endif %}.</span>
+    <label class="visually-hidden" for="signed-name">Signed by</label>
+    <input id="signed-name" name="signed_name" value="{{ project.lead.customer.name }}" required maxlength="120" style="font: inherit; border: 0; border-radius: 12px; padding: 12px 14px; min-height: 44px; background: #F5E6C4; color: var(--on-brass)">
+    <button class="btn btn--dark" type="submit">{% include "partials/icon.html" with name="check" %}Record signature</button>
+  </form>
+{% endif %}
+
+<div class="row" style="align-items: flex-start">
+  <div style="flex: 3 1 520px; display: flex; flex-direction: column; gap: 16px">
+    <section class="tile" id="lines" aria-labelledby="lines-title">
+      <h2 class="tile__title" id="lines-title">What's changing</h2>
+      <div class="lines">
+        {% for line in lines %}
+          <div class="line{% if line.total < 0 %} line--credit{% endif %}">
+            <div class="line__desc">
+              <span>{{ line.description }}</span>
+              <span class="list-row__sub">{{ line.get_trade_display }} · {{ line.get_kind_display }}{% if line.total < 0 %} · Credit{% endif %}</span>
+            </div>
+            <div class="line__qty">{{ line.quantity|floatformat:"-2" }} <span class="list-row__sub">{{ line.get_unit_display }}</span></div>
+            <div class="line__money">
+              <span>{{ line.total|money }}</span>
+              <span class="list-row__sub">{{ line.unit_price|money }} / {{ line.get_unit_display }}</span>
+              {% if show_costs %}<span class="line__cost">cost {{ line.cost_total|money }}</span>{% endif %}
+            </div>
+            {% if can_edit %}
+              <form method="post" action="{% url 'projects:change_line_delete' project.pk order.pk line.pk %}">{% csrf_token %}
+                <button class="btn btn--icon btn--quiet" type="submit" aria-label="Remove {{ line.description }}">{% include "partials/icon.html" with name="trash" size=16 %}</button>
+              </form>
+            {% endif %}
+          </div>
+        {% empty %}
+          <p class="list-row__sub" style="margin: 8px 0">Nothing added yet.{% if can_edit %} Pick from the price list or add a custom line.{% endif %}</p>
+        {% endfor %}
+      </div>
+
+      {% if can_edit %}
+        <form method="post" action="{% url 'projects:change_line_add' project.pk order.pk %}" class="add-line">{% csrf_token %}
+          <label class="visually-hidden" for="co-item">Price list item</label>
+          <select id="co-item" name="price_item" required>
+            <option value="">Add from the price list…</option>
+            {% for trade, items in price_groups %}
+              <optgroup label="{{ trade }}">
+                {% for item in items %}<option value="{{ item.pk }}">{{ item.name }} — {{ item.unit_price|money }}/{{ item.get_unit_display }}</option>{% endfor %}
+              </optgroup>
+            {% endfor %}
+          </select>
+          <label class="visually-hidden" for="co-item-qty">Quantity</label>
+          <input id="co-item-qty" name="quantity" type="number" step="0.01" min="0.01" value="1" style="width: 90px">
+          <button class="btn" type="submit">Add</button>
+        </form>
+        <details class="custom-line">
+          <summary>Add a custom line or a credit</summary>
+          <form method="post" action="{% url 'projects:change_line_add' project.pk order.pk %}" class="form-grid" style="margin-top: 12px">{% csrf_token %}
+            <div class="field" style="grid-column: 1 / -1"><label for="co-desc">Description</label><input id="co-desc" name="description" maxlength="200" required placeholder="Replace rotted subfloor under the sink"></div>
+            <div class="field"><label for="co-kind">Type</label><select id="co-kind" name="kind">{% for v, l in kinds %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+            <div class="field"><label for="co-trade">Trade</label><select id="co-trade" name="trade">{% for v, l in trades %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+            <div class="field"><label for="co-unit">Unit</label><select id="co-unit" name="unit">{% for v, l in units %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+            <div class="field"><label for="co-qty">Quantity</label><input id="co-qty" name="quantity" type="number" step="0.01" min="0.01" value="1"></div>
+            <div class="field"><label for="co-price">Price per unit ($)</label><input id="co-price" name="unit_price" type="number" step="0.01" min="0" required></div>
+            {% if show_costs %}<div class="field"><label for="co-cost">Cost per unit ($)</label><input id="co-cost" name="unit_cost" type="number" step="0.01" min="0" value="0"></div>{% endif %}
+            <label class="check-label" style="grid-column: 1 / -1; display: flex; gap: 8px; align-items: center"><input type="checkbox" name="credit" value="1"> This is a credit (takes money off, like removed work)</label>
+            <div style="grid-column: 1 / -1"><button class="btn" type="submit">Add line</button></div>
+          </form>
+        </details>
+      {% endif %}
+    </section>
+
+    {% if can_edit %}
+      <details class="tile more" id="details" style="padding: 18px 22px">
+        <summary style="margin: 0"><span class="more__closed">Title, reason, schedule and notes</span><span class="more__open">Hide</span>{% include "partials/icon.html" with name="chevron" size=16 %}</summary>
+        <form method="post" action="{% url 'projects:change_edit' project.pk order.pk %}" class="form-grid" style="margin-top: 12px">{% csrf_token %}
+          <div class="field" style="grid-column: 1 / -1"><label for="co-e-title">Title</label><input id="co-e-title" name="title" maxlength="120" required value="{{ order.title }}"></div>
+          <div class="field"><label for="co-e-reason">Why</label><select id="co-e-reason" name="reason">{% for v, l in reasons %}<option value="{{ v }}"{% if v == order.reason %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+          <div class="field"><label for="co-e-days">Days added to the schedule</label><input id="co-e-days" name="schedule_days" type="number" step="1" min="-365" max="365" value="{{ order.schedule_days }}"><span class="field__help">Moves the target finish date when signed.</span></div>
+          <div class="field" style="grid-column: 1 / -1"><label for="co-e-notes">Notes for the customer <span class="field__help">(optional)</span></label><textarea id="co-e-notes" name="notes" rows="3" maxlength="2000" placeholder="Found while opening the wall. Photos are in the job's photo tab.">{{ order.notes }}</textarea></div>
+          <div style="grid-column: 1 / -1"><button class="btn" type="submit">Save</button></div>
+        </form>
+      </details>
+    {% elif order.notes %}
+      <section class="tile"><h2 class="tile__title">Notes for the customer</h2><p style="margin: 0; white-space: pre-line">{{ order.notes }}</p></section>
+    {% endif %}
+  </div>
+
+  <aside class="tile totals" style="flex: 1 1 300px" aria-label="Totals">
+    <h2 class="tile__title">Totals</h2>
+    <dl class="totals__list">
+      <div><dt>Labor</dt><dd>{{ totals.labor|money }}</dd></div>
+      <div><dt>Materials</dt><dd>{{ totals.materials|money }}</dd></div>
+      <div><dt>Tax ({{ order.tax_rate|floatformat:"-2" }}% on materials)</dt><dd>{{ totals.tax|money }}</dd></div>
+      <div class="totals__grand"><dt>Change order total</dt><dd>{{ totals.total|money }}</dd></div>
+    </dl>
+    <dl class="totals__list" style="margin-top: 12px">
+      <div><dt>Original contract</dt><dd>{{ project.contract_value|money }}</dd></div>
+      <div><dt>Contract now</dt><dd>{{ project.current_contract_value|money }}</dd></div>
+    </dl>
+    {% if show_costs %}
+      <dl class="totals__list totals__private">
+        <div><dt>Cost</dt><dd>{{ totals.cost|money }}</dd></div>
+        <div><dt>Gross profit</dt><dd>{{ totals.profit|money }}</dd></div>
+        <div><dt>Margin</dt><dd>{% if totals.margin_percent is not None %}{{ totals.margin_percent }}%{% else %}—{% endif %}</dd></div>
+      </dl>
+      <p class="field__help" style="margin: 8px 0 0">Only roles that can see costs see this box. It never appears on the customer copy.</p>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

@@ -7,10 +7,14 @@ register = template.Library()
 
 @register.filter
 def money(value) -> str:
-    """$48,600 — whole dollars."""
+    """$48,600 for whole dollars, $4.50 when there are cents, −$445 for credits."""
     if value in (None, ""):
         return "—"
-    return f"${Decimal(value):,.0f}"
+    amount = Decimal(value).quantize(Decimal("0.01"))
+    sign = "−" if amount < 0 else ""
+    amount = abs(amount)
+    text = f"{amount:,.0f}" if amount == amount.to_integral_value() else f"{amount:,.2f}"
+    return f"{sign}${text}"
 
 
 @register.filter

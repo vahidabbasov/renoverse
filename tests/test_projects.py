@@ -1,5 +1,4 @@
 from datetime import timedelta
-from decimal import Decimal
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -7,37 +6,9 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import Role
-from apps.crm.models import Customer, Lead, Property, Source, Stage
-from apps.estimates.models import Estimate, EstimateLine, EstimateRoom, Kind, PriceItem, Trade, Unit
+from apps.estimates.models import Trade
 from apps.projects.models import Photo, Project, PunchItem, Task, Update
 from apps.projects.models import Stage as ProjectStage
-
-
-@pytest.fixture
-def signed_estimate(db, store, make_user):
-    customer = Customer.objects.create(first_name="Ellen", last_name="Carter", phone="410-555-0111",
-                                       store=store, source=Source.REFERRAL)  # fmt: skip
-    home = Property.objects.create(customer=customer, street="1 Main", city="Columbia",
-                                   zip_code="21044")  # fmt: skip
-    lead = Lead.objects.create(customer=customer, home=home, store=store, stage=Stage.PROPOSAL,
-                               project_types=["kitchen"])  # fmt: skip
-    estimate = Estimate.objects.create(lead=lead, title="Kitchen", created_by=make_user(Role.CEO),
-                                       status=Estimate.Status.SENT)  # fmt: skip
-    room = EstimateRoom.objects.create(estimate=estimate, name="Kitchen")
-    for trade, name in [(Trade.DEMO, "Demo"), (Trade.ELECTRICAL, "Lights"),
-                        (Trade.ELECTRICAL, "GFCI line")]:  # fmt: skip
-        item = PriceItem.objects.create(kind=Kind.LABOR, trade=trade, name=name, unit=Unit.EACH,
-                                        unit_cost=100, unit_price=200)  # fmt: skip
-        EstimateLine.from_price_item(room, item, Decimal("1")).save()
-    return estimate
-
-
-@pytest.fixture
-def project(signed_estimate, make_user):
-    return Project.create_from_estimate(
-        signed_estimate, make_user(Role.STORE_MANAGER, username="nm")
-    )
-
 
 # ---------- Creating projects ----------
 

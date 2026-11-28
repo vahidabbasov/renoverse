@@ -187,6 +187,35 @@ class Totals:
     margin_percent: Decimal | None
 
 
+def calculate_totals(lines, discount_percent=ZERO, tax_rate=DEFAULT_TAX_RATE) -> Totals:
+    """The only money math in the portal (estimates and change orders both use it).
+
+    Lines need `kind`, `total` and `cost_total`. Tax applies to materials only, after
+    their share of the discount. Credit lines (negative totals) reduce everything.
+    """
+    labor = materials = cost = ZERO
+    for line in lines:
+        if line.kind == Kind.MATERIAL:
+            materials += line.total
+        else:
+            labor += line.total
+        cost += line.cost_total
+    subtotal = labor + materials
+    rate = Decimal(discount_percent) / Decimal(100)
+    discount = money(subtotal * rate)
+    tax = money(materials * (1 - rate) * Decimal(tax_rate) / Decimal(100))
+    total = money(subtotal - discount + tax)
+    revenue = subtotal - discount
+    profit = money(revenue - cost)
+    multiplier = (revenue / cost).quantize(CENT) if cost > 0 and revenue > 0 else None
+    margin = (profit / revenue * 100).quantize(Decimal("0.1")) if revenue > 0 else None
+    return Totals(
+        labor=money(labor), materials=money(materials), subtotal=money(subtotal),
+        discount=discount, tax=tax, total=total, cost=money(cost), profit=profit,
+        multiplier=multiplier, margin_percent=margin,
+    )  # fmt: skip
+
+
 class Estimate(models.Model):
     class Status(models.TextChoices):
         DRAFT = "draft", "Draft"
@@ -241,28 +270,7 @@ class Estimate(models.Model):
         return EstimateLine.objects.filter(room__estimate=self)
 
     def totals(self) -> Totals:
-        labor = materials = cost = ZERO
-        for line in self.lines():
-            if line.kind == Kind.MATERIAL:
-                materials += line.total
-            else:
-                labor += line.total
-            cost += line.cost_total
-        subtotal = labor + materials
-        rate = self.discount_percent / Decimal(100)
-        discount = money(subtotal * rate)
-        # Tax applies to materials after their share of the discount.
-        tax = money(materials * (1 - rate) * self.tax_rate / Decimal(100))
-        total = money(subtotal - discount + tax)
-        revenue = subtotal - discount
-        profit = money(revenue - cost)
-        multiplier = (revenue / cost).quantize(CENT) if cost else None
-        margin = (profit / revenue * 100).quantize(Decimal("0.1")) if revenue else None
-        return Totals(
-            labor=money(labor), materials=money(materials), subtotal=money(subtotal),
-            discount=discount, tax=tax, total=total, cost=money(cost), profit=profit,
-            multiplier=multiplier, margin_percent=margin,
-        )  # fmt: skip
+        return calculate_totals(self.lines(), self.discount_percent, self.tax_rate)
 
     @property
     def needs_discount_approval(self) -> bool:

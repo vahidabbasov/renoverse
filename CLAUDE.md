@@ -13,14 +13,16 @@ Never type or handle real passwords or API keys — tell the owner which line to
 | 1 | Leads and customers: pipeline board, lead page, duplicate check | `apps/crm` |
 | 2 | Price list (CEO approves changes), room-by-room estimates, discounts, signing; Team page | `apps/estimates`, `apps/accounts` |
 | 3 | Projects from signed estimates: scope check-off, schedule, photos, daily log, punch list | `apps/projects` |
+| 3b | Change orders: PM/designer drafts → manager approves → customer signs → scope, contract and finish date update; printable customer copy | `apps/projects/changes.py` |
 
-Next in the plan (`docs/PLAN.md`): change orders, calendar, project messages, then Phase 4
+Next in the plan (`docs/PLAN.md`): calendar, project messages, then Phase 4
 (warehouse orders), Phase 5 (money), Phase 6 (reports).
 
 **Rules that matter**
 - Permissions live in one place: `apps/accounts/permissions.py` (action × scope × area).
   Menus only show what a role can open. Records outside someone's scope return 404.
-- Money math lives in `Estimate.totals()` only. Tax is 6% (Maryland) on materials only.
+- Money math lives in `calculate_totals()` (`apps/estimates/models.py`) only; estimates
+  and change orders both call it. Tax is 6% (Maryland) on materials only.
 - Only the CEO deletes; others archive or deactivate.
 - Design tokens are CSS variables at the top of `renoverse.css`; no build step (no Node).
 

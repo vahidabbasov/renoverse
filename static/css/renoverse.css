@@ -705,3 +705,13 @@ button.check:hover { border-color: var(--brass); }
   .access__row { grid-template-columns: 1fr; gap: 6px; }
   .access__scope { justify-self: start; }
 }
+
+/* Change orders */
+.contract-change { color: var(--ok); font-weight: 600; }
+.list-row--link { color: inherit; text-decoration: none; justify-content: space-between; gap: 12px; }
+.list-row--link:hover strong { color: var(--brass); }
+.line--credit .line__money > span:first-child { color: var(--ok); }
+.co-flow { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 12px; }
+.co-flow li { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-muted); }
+.co-flow li.is-done { color: var(--ok); border-color: var(--ok-bg); background: var(--ok-bg); }
+.co-flow li.is-current { color: var(--on-brass); background: var(--brass); border-color: var(--brass); font-weight: 600; }

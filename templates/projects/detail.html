@@ -16,7 +16,7 @@
         {{ project.lead.home }} ·
         PM {{ project.project_manager.display_name|default:"not assigned" }}
         {% if project.designer %} · Designer {{ project.designer.display_name }}{% endif %}
-        {% if show_values %} · Contract {{ project.contract_value|money }}{% endif %}
+        {% if show_values %} · Contract {{ project.contract_value|money }}{% if changes_total %} <span class="contract-change">{% if changes_total > 0 %}+{% endif %}{{ changes_total|money }} changes</span>{% endif %}{% endif %}
         {% if project.start_date %} · {{ project.start_date|date:"M j" }}{% if project.target_end_date %} → {{ project.target_end_date|date:"M j" }}{% endif %}{% endif %}
       </p>
       {% if project.access_notes %}<p class="access-note">{% include "partials/icon.html" with name="pin" size=16 %}{{ project.access_notes }}</p>{% endif %}
@@ -44,7 +44,7 @@
   {% for key, label in tabs %}
     <a class="tabs__tab{% if key == tab %} is-active{% endif %}" href="?tab={{ key }}"{% if key == tab %} aria-current="page"{% endif %}>
       {{ label }}
-      {% if key == "scope" %}<span class="tabs__count">{{ lines_done }}/{{ lines_total }}</span>{% elif key == "photos" %}<span class="tabs__count">{{ photos|length }}</span>{% elif key == "punch" and project.open_punch_count %}<span class="tabs__count">{{ project.open_punch_count }}</span>{% endif %}
+      {% if key == "scope" %}<span class="tabs__count">{{ lines_done }}/{{ lines_total }}</span>{% elif key == "photos" %}<span class="tabs__count">{{ photos|length }}</span>{% elif key == "changes" and open_changes %}<span class="tabs__count">{{ open_changes }}</span>{% elif key == "punch" and project.open_punch_count %}<span class="tabs__count">{{ project.open_punch_count }}</span>{% endif %}
     </a>
   {% endfor %}
 </nav>
@@ -161,6 +161,39 @@
   {% endif %}
   <section class="tile" aria-label="Schedule">
     {% for task in tasks %}{% include "projects/_task.html" %}{% empty %}<p class="list-row__sub" style="margin: 0">Nothing scheduled yet.</p>{% endfor %}
+  </section>
+
+{% elif tab == "changes" %}
+  {% if can_request_change %}
+    <form method="post" action="{% url 'projects:change_new' project.pk %}" class="tile form-section">{% csrf_token %}
+      <h2 class="form-section__title">New change order</h2>
+      <p class="field__help" style="margin: 0">For work that isn't in the signed contract. A manager approves the price, then the customer signs.</p>
+      <div class="form-grid">
+        <div class="field" style="grid-column: span 2"><label for="co-title">What's changing</label><input id="co-title" name="title" maxlength="120" required placeholder="Add under-cabinet lighting"></div>
+        <div class="field"><label for="co-reason">Why</label><select id="co-reason" name="reason">{% for v, l in change_reasons %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+      </div>
+      <div><button class="btn btn--primary" type="submit">{% include "partials/icon.html" with name="plus" %}Start change order</button></div>
+    </form>
+  {% endif %}
+  <section class="tile" aria-labelledby="co-list-title">
+    <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap">
+      <h2 class="tile__title" id="co-list-title" style="margin: 0">Change orders</h2>
+      {% if show_values %}<span class="list-row__sub">Original contract {{ project.contract_value|money }} · Signed changes {{ changes_total|money }} · Now {{ project.current_contract_value|money }}</span>{% endif %}
+    </div>
+    {% for order, order_totals in change_orders %}
+      <a class="list-row list-row--link" href="{% url 'projects:change_detail' project.pk order.pk %}">
+        <span style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+          <strong>{{ order.display_number }} · {{ order.title }}</strong>
+          <span class="list-row__sub">{{ order.get_reason_display }} · {{ order.lines.all|length }} line{{ order.lines.all|length|pluralize }}{% if order.schedule_days %} · {{ order.schedule_days|stringformat:"+d" }} days{% endif %} · {{ order.created_at|date:"M j" }}</span>
+        </span>
+        <span style="display: flex; align-items: center; gap: 10px; flex-shrink: 0">
+          {% if show_values %}<strong>{{ order_totals.total|money }}</strong>{% endif %}
+          <span class="badge {% if order.status == 'signed' %}badge--ok{% elif order.status == 'declined' %}badge--danger{% elif order.status == 'draft' %}badge--neutral{% else %}badge--warn{% endif %}">{{ order.get_status_display }}</span>
+        </span>
+      </a>
+    {% empty %}
+      <p class="list-row__sub" style="margin: 8px 0 0">No change orders on this job yet.</p>
+    {% endfor %}
   </section>
 
 {% elif tab == "photos" %}
