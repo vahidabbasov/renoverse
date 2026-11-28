@@ -43,13 +43,16 @@ def needs_reset(now=None) -> bool:
     from apps.crm.models import Lead
     from apps.estimates.models import Estimate
     from apps.projects.models import ChangeOrder, Project
+    from apps.schedule.models import Appointment
 
     now = now or timezone.now()
     oldest = User.objects.filter(is_demo=True).order_by("date_joined").first()
     limit = timedelta(hours=settings.DEMO_RESET_HOURS)
     if oldest is None or oldest.date_joined < now - limit:
         return True
-    return not all(model.objects.exists() for model in (Lead, Estimate, Project, ChangeOrder))
+    return not all(
+        model.objects.exists() for model in (Lead, Estimate, Project, ChangeOrder, Appointment)
+    )
 
 
 @transaction.atomic
@@ -62,6 +65,8 @@ def reset_demo(stdout=None) -> None:
     from apps.estimates.models import Estimate, PriceChange, PriceItem
     from apps.projects.demo import create_demo_projects
     from apps.projects.models import Project
+    from apps.schedule.demo import create_demo_appointments
+    from apps.schedule.models import Appointment
 
     def say(text):
         if stdout:
@@ -69,6 +74,7 @@ def reset_demo(stdout=None) -> None:
 
     # Order matters: projects protect estimates and leads, estimates protect leads,
     # leads protect customers.
+    Appointment.objects.all().delete()
     Project.objects.all().delete()
     Estimate.objects.all().delete()
     PriceChange.objects.all().delete()
@@ -107,4 +113,5 @@ def reset_demo(stdout=None) -> None:
     create_demo_price_list(stdout)
     create_demo_estimates(stdout)
     create_demo_projects(stdout)
+    create_demo_appointments(stdout)
     say("Demo data rebuilt.")

@@ -12,6 +12,7 @@ from apps.accounts.decorators import require
 from apps.accounts.models import Role
 from apps.accounts.permissions import Action, Area, can
 from apps.estimates.models import Estimate, Trade
+from apps.schedule import access as schedule_access
 
 from . import access
 from .models import (
@@ -210,6 +211,10 @@ def project_detail(request, pk):
             "pms": access.project_managers_for(project) if can_manage else [],
             "task_people": access.task_people_for(project) if can_manage else [],
             "trade_choices": Trade.choices,
+            "can_book": schedule_access.can_book(user),
+            "appointments": project.appointments.filter(ends_at__gte=timezone.now())
+            .select_related("assigned_to")
+            .order_by("starts_at")[:5],
             "task_kinds": Task.Kind.choices,
             "folder_choices": Photo.Folder.choices,
         },

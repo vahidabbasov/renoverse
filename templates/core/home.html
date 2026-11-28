@@ -40,6 +40,24 @@
   </section>
 </div>
 
+{% if today_entries %}
+  <section class="tile" aria-labelledby="today-cal-title">
+    <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px">
+      <h2 class="tile__title" id="today-cal-title" style="margin: 0">Today on the calendar</h2>
+      <a href="{% url 'schedule:calendar' %}" style="font-size: 13px; font-weight: 600">Open calendar</a>
+    </div>
+    <div class="today-cal">
+      {% for e in today_entries %}
+        <a class="cal-item cal-item--{{ e.tone }}{% if e.done %} is-done{% endif %}" href="{{ e.url }}">
+          <span class="cal-item__time">{% if e.time_label %}{{ e.time_label }}{% else %}{{ e.kind_label }}{% if e.span %} · {{ e.span }}{% endif %}{% endif %}</span>
+          <span class="cal-item__title">{{ e.title }}</span>
+          {% if e.subtitle %}<span class="cal-item__sub">{{ e.subtitle }}</span>{% endif %}
+        </a>
+      {% endfor %}
+    </div>
+  </section>
+{% endif %}
+
 {% if jobs or my_tasks %}
   <div class="row" style="align-items: flex-start">
     {% if my_tasks %}

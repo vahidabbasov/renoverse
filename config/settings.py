@@ -60,6 +60,7 @@ INSTALLED_APPS = [
     "apps.crm",
     "apps.estimates",
     "apps.projects",
+    "apps.schedule",
 ]
 
 MIDDLEWARE = [

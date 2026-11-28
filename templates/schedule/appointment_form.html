@@ -1,0 +1,68 @@
+{% extends "app.html" %}
+{% block title %}{% if is_new %}Book appointment{% else %}{{ appointment.title }}{% endif %}{% endblock %}
+{% block content %}
+<a class="back-link" href="{% if lead %}{% url 'crm:lead' lead.pk %}{% elif project %}{% url 'projects:detail' project.pk %}{% else %}{% url 'schedule:calendar' %}{% endif %}">{% include "partials/icon.html" with name="arrow-left" size=16 %}{% if lead %}{{ lead.customer.name }}{% elif project %}{{ project.customer.name }}{% else %}Calendar{% endif %}</a>
+<div class="page-head">
+  <div>
+    <p class="eyebrow">{% if lead %}Lead · {{ lead.customer.name }}{% elif project %}Job · {{ project.customer.name }}{% else %}Calendar{% endif %}</p>
+    <h1 class="page-title">{% if is_new %}Book an appointment{% else %}{{ appointment.title }}{% endif %}</h1>
+  </div>
+</div>
+
+<div class="row" style="align-items: flex-start">
+  <form method="post" novalidate style="flex: 3 1 480px; display: flex; flex-direction: column; gap: 16px">
+    {% csrf_token %}
+    {% if lead %}<input type="hidden" name="lead" value="{{ lead.pk }}">{% endif %}
+    {% if project %}<input type="hidden" name="project" value="{{ project.pk }}">{% endif %}
+    {% if form.errors %}<p class="alert" role="alert">Some fields need another look. They're marked below.</p>{% endif %}
+    {% if not is_new and not can_change %}<p class="toast" style="margin: 0">You can see this appointment but not change it.</p>{% endif %}
+
+    <section class="tile form-section">
+      <h2 class="form-section__title">What and when</h2>
+      <div class="form-grid">
+        {% include "crm/_field.html" with field=form.kind %}
+        {% include "crm/_field.html" with field=form.title %}
+        {% include "crm/_field.html" with field=form.day %}
+        {% include "crm/_field.html" with field=form.start %}
+        {% include "crm/_field.html" with field=form.duration %}
+      </div>
+    </section>
+
+    <section class="tile form-section">
+      <h2 class="form-section__title">Who and where</h2>
+      <div class="form-grid">
+        {% include "crm/_field.html" with field=form.assigned_to %}
+        {% include "crm/_field.html" with field=form.store %}
+        <div style="grid-column: 1 / -1">{% include "crm/_field.html" with field=form.location %}</div>
+        <div style="grid-column: 1 / -1">{% include "crm/_field.html" with field=form.notes %}</div>
+      </div>
+      {% if is_new and lead %}<p class="field__help" style="margin: 0">Booking a consultation or showroom visit moves this lead forward and sets it as the next step.</p>{% endif %}
+    </section>
+
+    {% if is_new or can_change %}
+      <div class="form-actions">
+        <button class="btn btn--primary" type="submit">{% if is_new %}Book it{% else %}Save changes{% endif %}</button>
+        <a class="btn" href="{% url 'schedule:calendar' %}">Back to calendar</a>
+      </div>
+    {% endif %}
+  </form>
+
+  {% if not is_new %}
+    <aside style="flex: 1 1 280px; display: flex; flex-direction: column; gap: 16px">
+      <section class="tile">
+        <h2 class="tile__title">Details</h2>
+        <p class="list-row__sub" style="margin: 0">Booked by {{ appointment.created_by.display_name|default:"someone" }} on {{ appointment.created_at|date:"M j, Y" }}.</p>
+        {% if lead %}<a class="btn" style="margin-top: 12px" href="{% url 'crm:lead' lead.pk %}">Open the lead</a>{% endif %}
+        {% if project %}<a class="btn" style="margin-top: 12px" href="{% url 'projects:detail' project.pk %}">Open the job</a>{% endif %}
+      </section>
+      {% if can_change %}
+        <form method="post" action="{% url 'schedule:cancel' appointment.pk %}" class="tile" onsubmit="return confirm('Cancel this appointment?')">{% csrf_token %}
+          <h2 class="tile__title">Cancel it</h2>
+          <p class="list-row__sub" style="margin: 0 0 12px">Removes it from everyone's calendar.</p>
+          <button class="btn btn--quiet" type="submit">{% include "partials/icon.html" with name="trash" size=16 %}Cancel appointment</button>
+        </form>
+      {% endif %}
+    </aside>
+  {% endif %}
+</div>
+{% endblock %}

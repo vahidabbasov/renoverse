@@ -71,6 +71,7 @@ MODULES: list[Module] = [
         Area.SCHEDULE,
         3,
         "Consultations, site visits, crews and inspections across all jobs.",
+        url_name="schedule:calendar",
     ),
     Module(
         "orders",

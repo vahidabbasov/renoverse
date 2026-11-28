@@ -87,6 +87,7 @@ def home(request):
             "upcoming": upcoming,
             "ready": ready,
             **work_summary(user, now.date()),
+            "today_entries": today_on_calendar(user, now.date()),
         },
     )
 
@@ -138,6 +139,17 @@ def work_summary(user, today) -> dict:
             "url": task.project.pk,
         }
     return {"jobs": jobs, "my_tasks": overdue + week, "focus": focus, "today_date": today}
+
+
+def today_on_calendar(user, today) -> list:
+    """Today's calendar for this person: everything for managers, their own for others."""
+    from apps.accounts.permissions import Scope, scope_for
+    from apps.schedule.calendar import entries_for
+
+    scope = scope_for(user, Area.SCHEDULE)
+    if scope is None:
+        return []
+    return entries_for(user, today, today, mine_only=scope == Scope.OWN)[:8]
 
 
 @login_required

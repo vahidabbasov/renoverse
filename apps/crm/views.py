@@ -10,6 +10,7 @@ from django.views.decorators.http import require_POST
 from apps.accounts.decorators import require
 from apps.accounts.models import Role
 from apps.accounts.permissions import Action, Area, can
+from apps.schedule import access as schedule_access
 
 from .forms import ActivityForm, EditLeadForm, MoveStageForm, NewLeadForm
 from .models import (
@@ -194,6 +195,10 @@ def lead_detail(request, pk):
             "activities": lead.activities.select_related("author")[:50],
             "activity_form": ActivityForm(),
             "can_edit": can_edit,
+            "can_book": schedule_access.can_book(request.user),
+            "appointments": lead.appointments.filter(ends_at__gte=timezone.now())
+            .select_related("assigned_to")
+            .order_by("starts_at")[:5],
             "show_values": can(request.user, Area.SALE_PRICES),
             "stages": stages,
             "stage_choices": Stage.choices,

@@ -159,6 +159,23 @@
       <div><button class="btn btn--primary" type="submit">Add task</button></div>
     </form>
   {% endif %}
+  {% if appointments or can_book %}
+    <section class="tile" aria-labelledby="appt-title">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px">
+        <h2 class="tile__title" id="appt-title" style="margin: 0">Appointments</h2>
+        {% if can_book %}<a class="btn" href="{% url 'schedule:new' %}?project={{ project.pk }}">{% include "partials/icon.html" with name="calendar" size=16 %}Book walkthrough or meeting</a>{% endif %}
+      </div>
+      {% for a in appointments %}
+        <a class="cal-item cal-item--meeting" href="{% url 'schedule:edit' a.pk %}">
+          <span class="cal-item__time">{{ a.starts_at|date:"D M j · g:i A" }}</span>
+          <span class="cal-item__title">{{ a.title }}</span>
+          {% if a.assigned_to %}<span class="cal-item__sub">With {{ a.assigned_to.display_name }}</span>{% endif %}
+        </a>
+      {% empty %}
+        <p class="list-row__sub" style="margin: 0">Nothing booked with the customer.</p>
+      {% endfor %}
+    </section>
+  {% endif %}
   <section class="tile" aria-label="Schedule">
     {% for task in tasks %}{% include "projects/_task.html" %}{% empty %}<p class="list-row__sub" style="margin: 0">Nothing scheduled yet.</p>{% endfor %}
   </section>

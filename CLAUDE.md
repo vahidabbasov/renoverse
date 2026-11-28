@@ -13,9 +13,10 @@ Never type or handle real passwords or API keys — tell the owner which line to
 | 1 | Leads and customers: pipeline board, lead page, duplicate check | `apps/crm` |
 | 2 | Price list (CEO approves changes), room-by-room estimates, discounts, signing; Team page | `apps/estimates`, `apps/accounts` |
 | 3 | Projects from signed estimates: scope check-off, schedule, photos, daily log, punch list | `apps/projects` |
+| 3c | Calendar: week/month views of job tasks, appointments (consultations, showroom visits, measure-ups, walkthroughs) and lead follow-ups, by role; book from a lead or job; today's list on My day | `apps/schedule` |
 | 3b | Change orders: PM/designer drafts → manager approves → customer signs → scope, contract and finish date update; printable customer copy | `apps/projects/changes.py` |
 
-Next in the plan (`docs/PLAN.md`): calendar, project messages, then Phase 4
+Next in the plan (`docs/PLAN.md`): project messages, then Phase 4
 (warehouse orders), Phase 5 (money), Phase 6 (reports).
 
 **Rules that matter**

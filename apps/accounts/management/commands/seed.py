@@ -87,6 +87,10 @@ class Command(BaseCommand):
         from apps.projects.demo import create_demo_projects
 
         create_demo_projects(self.stdout)
+
+        from apps.schedule.demo import create_demo_appointments
+
+        create_demo_appointments(self.stdout)
         self.stdout.write(
             self.style.SUCCESS(f"Seeded {len(STORES)} stores and {len(PEOPLE)} people.")
         )
