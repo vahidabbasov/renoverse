@@ -1,6 +1,7 @@
 from datetime import date, timedelta
 from itertools import groupby
 
+from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
@@ -179,6 +180,7 @@ def project_detail(request, pk):
             "today": today,
             "can_manage": can_manage,
             "can_contribute": access.can_contribute(user, project),
+            "photo_uploads_enabled": settings.PHOTO_UPLOADS_ENABLED,
             "my_id": user.pk,
             "show_values": can(user, Area.SALE_PRICES),
             "crews": access.crews_for(project) if can_manage else [],
@@ -319,6 +321,9 @@ def photo_add(request, pk):
     project = get_project_for(request.user, pk)
     if not access.can_contribute(request.user, project):
         raise PermissionDenied
+    if not settings.PHOTO_UPLOADS_ENABLED:
+        messages.error(request, "Photo uploads are coming soon, once online storage is connected.")
+        return back(project, "photos")
     folder = request.POST.get("folder")
     if folder not in Photo.Folder.values:
         folder = Photo.Folder.DURING

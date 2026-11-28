@@ -84,6 +84,11 @@ git push
 
 Never commit passwords or API keys. They go in `.env`, which git ignores.
 
+## Online
+
+Hosted on Render's free plan with a free Neon database. Every push to `main` redeploys.
+Setup steps: [docs/DEPLOY.md](docs/DEPLOY.md). Project notes for future sessions: [CLAUDE.md](CLAUDE.md).
+
 ## Useful pages while developing
 
 - `/accounts/login-as/` — switch between demo roles (DEBUG only)

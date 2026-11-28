@@ -164,7 +164,13 @@
   </section>
 
 {% elif tab == "photos" %}
-  {% if can_contribute %}
+  {% if can_contribute and not photo_uploads_enabled %}
+    <section class="empty">
+      {% include "partials/icon.html" with name="camera" size=32 %}
+      <h2 style="margin-top: 10px">Photo uploads are coming soon</h2>
+      <p style="max-width: 480px; margin: 0 auto">Photos need online storage so they're never lost when the server restarts. Until it's connected, keep using the daily log to note what you'd photograph.</p>
+    </section>
+  {% elif can_contribute %}
     <form method="post" action="{% url 'projects:photo_add' project.pk %}" enctype="multipart/form-data" class="tile upload">{% csrf_token %}
       <label class="upload__drop">
         {% include "partials/icon.html" with name="camera" size=28 %}

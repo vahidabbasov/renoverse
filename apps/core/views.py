@@ -1,9 +1,11 @@
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.http import Http404
+from django.db import connection
+from django.http import Http404, JsonResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
 
 from apps.accounts.permissions import Action, Area, can, rule_for
 
@@ -148,6 +150,17 @@ def module(request, slug):
     if mod.live:
         return redirect(mod.url)
     return render(request, "core/module.html", {"module": mod})
+
+
+@never_cache
+def healthz(request):
+    """Render checks this to know the app is up. It also confirms the database answers."""
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+    except Exception:
+        return JsonResponse({"status": "error", "database": "unreachable"}, status=503)
+    return JsonResponse({"status": "ok"})
 
 
 def design_system(request):

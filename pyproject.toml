@@ -9,6 +9,8 @@ DJANGO_SETTINGS_MODULE = "config.settings_test"
 python_files = ["test_*.py"]
 testpaths = ["tests"]
 addopts = "-q"
+# WhiteNoise warns that collected static files don't exist; tests don't need them.
+filterwarnings = ["ignore:No directory at:UserWarning"]
 
 [tool.ruff]
 line-length = 100

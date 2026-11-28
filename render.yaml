@@ -1,0 +1,55 @@
+# Render Blueprint: Render reads this file and sets up the website automatically.
+# Values marked "sync: false" are secrets — Render asks you for them; they are never
+# stored in GitHub.
+
+services:
+  - type: web
+    name: renoverse
+    runtime: python
+    plan: free
+    # Same area as the Neon database (AWS US East) so pages load fast.
+    region: virginia
+    branch: main
+    autoDeploy: true
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
+    # Free plan has no separate "pre-deploy" step, so database updates run on each start.
+    startCommand: >-
+      python manage.py migrate --noinput &&
+      python manage.py bootstrap &&
+      gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 60
+      --access-logfile -
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.5"
+      - key: DJANGO_DEBUG
+        value: "false"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: REQUIRE_DATABASE_URL
+        value: "true"
+      - key: DATABASE_URL
+        sync: false
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_FIRST_NAME
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: FIRST_STORE_NAME
+        sync: false
+      - key: FIRST_STORE_CITY
+        sync: false
+      # Optional photo storage (Backblaze B2). Leave empty for now if you like.
+      - key: AWS_STORAGE_BUCKET_NAME
+        sync: false
+      - key: AWS_S3_ENDPOINT_URL
+        sync: false
+      - key: AWS_S3_REGION_NAME
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
